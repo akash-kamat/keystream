@@ -5,6 +5,7 @@ import '../providers/session_provider.dart';
 import '../providers/player_provider.dart';
 import '../../data/models/session_model.dart';
 import 'player_screen.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Screen for creating a new reading session
 class NewSessionScreen extends StatefulWidget {
@@ -41,7 +42,10 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
         title: const Text('New Session'),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            HapticsService.tap();
+            Navigator.pop(context);
+          },
         ),
       ),
       body: SafeArea(
@@ -136,7 +140,10 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: hasText
-                              ? () => _textController.clear()
+                              ? () {
+                                  HapticsService.tap();
+                                  _textController.clear();
+                                }
                               : null,
                           child: const Text('Clear'),
                         ),
@@ -146,7 +153,10 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
                         flex: 2,
                         child: FilledButton.icon(
                           onPressed: hasText && !_isProcessing
-                              ? _startProcessing
+                              ? () {
+                                  HapticsService.tap();
+                                  _startProcessing();
+                                }
                               : null,
                           icon: _isProcessing
                               ? const SizedBox(
@@ -181,12 +191,20 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
     if (text.isEmpty) return;
 
     final sessionProvider = context.read<SessionProvider>();
+    final settingsProvider = context.read<SettingsProvider>();
+    final hapticsStrength = HapticsStrengthX.fromId(
+      settingsProvider.readerHapticsStrength,
+    );
     const kBackgroundThreshold = 10000;
 
     // For long texts, use background processing
     if (text.length >= kBackgroundThreshold) {
       // Create session with notification enabled for background processing
-      await sessionProvider.createSession(text: text, notify: true);
+      await sessionProvider.createSession(
+        text: text,
+        notify: true,
+        hapticsStrength: hapticsStrength,
+      );
       if (mounted) {
         Navigator.popUntil(context, (route) => route.isFirst);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -209,6 +227,7 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
       final session = await sessionProvider.createSession(
         text: text,
         notify: false,
+        hapticsStrength: hapticsStrength,
       );
 
       if (session == null) {

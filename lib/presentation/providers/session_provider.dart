@@ -4,6 +4,7 @@ import '../../data/models/session_model.dart';
 import '../../data/repositories/session_repository.dart';
 import '../../data/services/summary_service.dart';
 import '../../core/utils/logger.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Provider for managing sessions list and CRUD operations
 class SessionProvider extends ChangeNotifier {
@@ -143,6 +144,7 @@ class SessionProvider extends ChangeNotifier {
     required String text,
     String? title,
     bool notify = true,
+    HapticsStrength hapticsStrength = HapticsStrength.subtle,
   }) async {
     _isLoading = true;
     _error = null;
@@ -150,7 +152,11 @@ class SessionProvider extends ChangeNotifier {
 
     try {
       // Repository now returns a pending session immediately
-      final session = await _repository.createSession(text: text, title: title);
+      final session = await _repository.createSession(
+        text: text,
+        title: title,
+        hapticsStrength: hapticsStrength,
+      );
 
       _sessions.insert(0, session);
       _isLoading = false;
@@ -165,6 +171,25 @@ class SessionProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return null;
+    }
+  }
+
+  Future<void> updateSessionHaptics(
+    String id,
+    HapticsStrength strength,
+  ) async {
+    try {
+      await _repository.updateSessionHaptics(id, strength);
+      final index = _sessions.indexWhere((s) => s.id == id);
+      if (index != -1) {
+        _sessions[index] = _sessions[index].copyWith(
+          hapticsStrength: strength.id,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      _error = 'Failed to update haptics: ${e.toString()}';
+      notifyListeners();
     }
   }
 

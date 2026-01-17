@@ -17,6 +17,7 @@ class LocalStorageService {
   static const String _crosshairKey = 'crosshair_enabled';
   static const String _layoutKey = 'layout';
   static const String _spacingKey = 'spacing';
+  static const String _readerHapticsKey = 'reader_haptics_strength';
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -110,4 +111,9 @@ class LocalStorageService {
   String getSpacing() => _prefs.getString(_spacingKey) ?? 'normal';
   Future<void> setSpacing(String spacing) =>
       _prefs.setString(_spacingKey, spacing);
+
+    String getReaderHapticsStrength() =>
+      _prefs.getString(_readerHapticsKey) ?? 'subtle';
+    Future<void> setReaderHapticsStrength(String strength) =>
+      _prefs.setString(_readerHapticsKey, strength);
 }

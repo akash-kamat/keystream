@@ -5,6 +5,7 @@ import '../providers/session_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import '../screens/player_screen.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Session card widget for displaying session info
 class SessionCard extends StatelessWidget {
@@ -174,6 +175,7 @@ class SessionCard extends StatelessWidget {
                     ),
                   ],
                   onSelected: (value) {
+                    HapticsService.tap();
                     if (value == 'rename') {
                       _showRenameDialog(context);
                     } else if (value == 'delete') {
@@ -206,6 +208,7 @@ class SessionCard extends StatelessWidget {
   }
 
   void _openPlayer(BuildContext context) {
+    HapticsService.tap();
     final playerProvider = context.read<PlayerProvider>();
     final settingsProvider = context.read<SettingsProvider>();
 
@@ -240,6 +243,7 @@ class SessionCard extends StatelessWidget {
           TextButton(
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
+                HapticsService.tap();
                 context.read<SessionProvider>().updateSessionTitle(
                   session.id,
                   controller.text.trim(),

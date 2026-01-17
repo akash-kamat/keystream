@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/models/session_model.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Simple RSVP player provider - streams words one at a time
 class PlayerProvider extends ChangeNotifier {
@@ -10,6 +11,7 @@ class PlayerProvider extends ChangeNotifier {
   int _wpm = 280;
   bool _isPlaying = false;
   Timer? _timer;
+  HapticsStrength _readerHapticsStrength = HapticsStrength.subtle;
 
   // Getters
   SessionModel? get currentSession => _currentSession;
@@ -18,6 +20,7 @@ class PlayerProvider extends ChangeNotifier {
   int get wpm => _wpm;
   bool get isPlaying => _isPlaying;
   double get progress => _words.isEmpty ? 0 : _currentIndex / _words.length;
+  HapticsStrength get readerHapticsStrength => _readerHapticsStrength;
 
   String get currentWord => _words.isNotEmpty && _currentIndex < _words.length
       ? _words[_currentIndex]
@@ -37,8 +40,24 @@ class PlayerProvider extends ChangeNotifier {
         .toList();
     _currentIndex = 0;
     _wpm = startingWpm;
+    try {
+      _readerHapticsStrength =
+          HapticsStrengthX.fromId(session.hapticsStrength);
+    } catch (_) {
+      _readerHapticsStrength = HapticsStrength.subtle;
+    }
     _isPlaying = false;
     _timer?.cancel();
+    notifyListeners();
+  }
+
+  void setReaderHapticsStrength(HapticsStrength strength) {
+    _readerHapticsStrength = strength;
+    if (_currentSession != null) {
+      _currentSession = _currentSession!.copyWith(
+        hapticsStrength: strength.id,
+      );
+    }
     notifyListeners();
   }
 
@@ -130,6 +149,7 @@ class PlayerProvider extends ChangeNotifier {
     _timer = Timer(Duration(milliseconds: delay), () {
       if (_currentIndex < _words.length - 1) {
         _currentIndex++;
+        HapticsService.wordTick(strength: _readerHapticsStrength);
         notifyListeners();
         _scheduleNext();
       } else {

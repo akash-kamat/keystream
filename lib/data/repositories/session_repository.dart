@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 import '../models/session_model.dart';
 import '../services/local_storage_service.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Simple repository for managing reading sessions
 class SessionRepository {
@@ -18,6 +19,7 @@ class SessionRepository {
     required String text,
     String? title,
     String density = 'medium',
+    HapticsStrength hapticsStrength = HapticsStrength.subtle,
   }) async {
     // Return pending session immediately - processing happens in background
     final session = SessionModel(
@@ -29,6 +31,7 @@ class SessionRepository {
       createdAt: DateTime.now(),
       status: ProcessingStatus.pending,
       progress: 0.0,
+      hapticsStrength: hapticsStrength.id,
     );
 
     await _storageService.saveSession(session);
@@ -55,6 +58,15 @@ class SessionRepository {
     final session = _storageService.getSession(id);
     if (session != null) {
       await _storageService.saveSession(session.copyWith(title: newTitle));
+    }
+  }
+
+  Future<void> updateSessionHaptics(String id, HapticsStrength strength) async {
+    final session = _storageService.getSession(id);
+    if (session != null) {
+      await _storageService.saveSession(
+        session.copyWith(hapticsStrength: strength.id),
+      );
     }
   }
 

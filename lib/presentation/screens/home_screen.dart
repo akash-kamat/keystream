@@ -7,6 +7,7 @@ import '../widgets/branded_title.dart';
 import '../widgets/expandable_fab.dart';
 import '../../data/services/file_parsing_service.dart';
 import '../../data/services/share_handler_service.dart';
+import '../../core/utils/haptics_service.dart';
 import 'new_session_screen.dart';
 import 'player_screen.dart';
 import '../../data/models/session_model.dart';
@@ -166,7 +167,10 @@ class _HomeScreenState extends State<HomeScreen> {
         leading: _isSelectionMode
             ? IconButton(
                 icon: const Icon(Icons.close),
-                onPressed: _toggleSelectionMode,
+                onPressed: () {
+                  HapticsService.tap();
+                  _toggleSelectionMode();
+                },
               )
             : null,
         title: _isSelectionMode
@@ -178,14 +182,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   builder: (context, provider, _) => IconButton(
                     icon: const Icon(Icons.select_all),
                     tooltip: 'Select all',
-                    onPressed: () =>
-                        _selectAll(provider.sessions.map((s) => s.id).toList()),
+                    onPressed: () {
+                      HapticsService.selection();
+                      _selectAll(
+                        provider.sessions.map((s) => s.id).toList(),
+                      );
+                    },
                   ),
                 ),
                 IconButton(
                   icon: Icon(Icons.delete, color: theme.colorScheme.error),
                   tooltip: 'Delete selected',
-                  onPressed: _selectedIds.isNotEmpty ? _deleteSelected : null,
+                  onPressed: _selectedIds.isNotEmpty
+                      ? () {
+                          HapticsService.tap();
+                          _deleteSelected();
+                        }
+                      : null,
                 ),
               ]
             : [
@@ -193,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: const Icon(Icons.settings_outlined),
                   tooltip: 'Settings',
                   onPressed: () {
+                    HapticsService.tap();
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const SettingsScreen()),
@@ -255,10 +269,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handleTextProcessing(BuildContext context, String text) async {
     const kBackgroundThreshold = 10000;
     final sessionProvider = context.read<SessionProvider>();
+    final settingsProvider = context.read<SettingsProvider>();
+    final hapticsStrength = HapticsStrengthX.fromId(
+      settingsProvider.readerHapticsStrength,
+    );
 
     // Case 1: Long text - Process in background
     if (text.length >= kBackgroundThreshold) {
-      await sessionProvider.createSession(text: text, notify: true);
+      await sessionProvider.createSession(
+        text: text,
+        notify: true,
+        hapticsStrength: hapticsStrength,
+      );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -300,6 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final session = await sessionProvider.createSession(
         text: text,
         notify: false,
+        hapticsStrength: hapticsStrength,
       );
 
       if (session == null) throw Exception('Failed to create session');
@@ -427,6 +450,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return GestureDetector(
           onLongPress: () {
             if (!_isSelectionMode) {
+              HapticsService.selection();
               setState(() {
                 _isSelectionMode = true;
                 _selectedIds.add(session.id);
@@ -464,7 +488,10 @@ class _HomeScreenState extends State<HomeScreen> {
             : BorderSide.none,
       ),
       child: InkWell(
-        onTap: () => _toggleSelection(session.id),
+        onTap: () {
+          HapticsService.selection();
+          _toggleSelection(session.id);
+        },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -516,6 +543,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigateToNewSession(BuildContext context) {
+    HapticsService.tap();
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const NewSessionScreen()),

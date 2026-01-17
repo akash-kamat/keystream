@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/haptics_service.dart';
 
 class ExpandableFab extends StatefulWidget {
   final VoidCallback onText;
@@ -18,6 +19,7 @@ class _ExpandableFabState extends State<ExpandableFab> {
   bool _isExpanded = false;
 
   void _toggle() {
+    HapticsService.tap();
     setState(() {
       _isExpanded = !_isExpanded;
     });

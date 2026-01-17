@@ -4,6 +4,7 @@ import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/session_provider.dart';
 import '../widgets/keyword_display.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Main RSVP player screen
 class PlayerScreen extends StatefulWidget {
@@ -90,6 +91,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () {
+              HapticsService.tap();
               playerProvider.pause();
               Navigator.pop(context);
             },
@@ -117,17 +119,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
             IconButton(
               icon: const Icon(Icons.replay),
               tooltip: 'Restart',
-              onPressed: playerProvider.restart,
+              onPressed: () {
+                HapticsService.tap();
+                playerProvider.restart();
+              },
             ),
             IconButton(
               icon: const Icon(Icons.tune),
               tooltip: 'Settings',
-              onPressed: () => _showSettingsSheet(
-                context,
-                playerProvider,
-                settings,
-                globalTheme,
-              ),
+              onPressed: () {
+                HapticsService.tap();
+                _showSettingsSheet(
+                  context,
+                  playerProvider,
+                  settings,
+                  globalTheme,
+                );
+              },
             ),
           ],
         ),
@@ -137,7 +145,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
               // Main word display - consumes PlayerProvider for word updates
               Expanded(
                 child: GestureDetector(
-                  onTap: playerProvider.togglePlayPause,
+                  onTap: () {
+                    HapticsService.tap(
+                      strength: playerProvider.readerHapticsStrength,
+                    );
+                    playerProvider.togglePlayPause();
+                  },
                   child: Container(
                     // Transparent container for hit testing
                     color: Colors.transparent,
@@ -278,10 +291,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
               min: 0,
               max: (player.totalWords - 1).clamp(1, double.infinity).toDouble(),
               onChanged: (value) {
+                HapticsService.scrubTick(
+                  strength: player.readerHapticsStrength,
+                );
                 player.pause();
                 player.jumpTo(value.round());
               },
               onChangeEnd: (value) {
+                HapticsService.selection(
+                  strength: player.readerHapticsStrength,
+                );
                 player.jumpTo(value.round());
               },
             ),
@@ -293,7 +312,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                onPressed: () => player.skipBackward(10),
+                onPressed: () {
+                  HapticsService.tap(
+                    strength: player.readerHapticsStrength,
+                  );
+                  player.skipBackward(10);
+                },
                 icon: const Icon(Icons.replay_10),
                 iconSize: 32,
                 // Color handled by Theme
@@ -309,7 +333,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   color: settings.accentColor,
                 ),
                 child: IconButton(
-                  onPressed: player.togglePlayPause,
+                  onPressed: () {
+                    HapticsService.tap(
+                      strength: player.readerHapticsStrength,
+                    );
+                    player.togglePlayPause();
+                  },
                   icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow),
                   iconSize: 36,
                   color:
@@ -319,7 +348,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
               const SizedBox(width: 24),
 
               IconButton(
-                onPressed: () => player.skipForward(10),
+                onPressed: () {
+                  HapticsService.tap(
+                    strength: player.readerHapticsStrength,
+                  );
+                  player.skipForward(10);
+                },
                 icon: const Icon(Icons.forward_10),
                 iconSize: 32,
                 // Color handled by Theme
@@ -384,6 +418,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   accentColor: settings.accentColor,
                   onChanged: (value) => player.setWpm(value),
                   textColor: theme.textTheme.bodyMedium?.color ?? Colors.white,
+                  hapticsStrength: player.readerHapticsStrength,
                 ),
                 const SizedBox(height: 16),
 
@@ -518,12 +553,58 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 32),
+
+                // Haptics (per session)
+                _buildSettingLabel('Reader haptics', theme),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: HapticsStrength.values.map((strength) {
+                    final isSelected =
+                        player.readerHapticsStrength == strength;
+                    return _buildOptionChip(
+                      _hapticsLabel(strength),
+                      isSelected,
+                      () => _setSessionHaptics(context, player, strength),
+                      settings.accentColor,
+                      theme,
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 32),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  String _hapticsLabel(HapticsStrength strength) {
+    switch (strength) {
+      case HapticsStrength.off:
+        return 'Off';
+      case HapticsStrength.subtle:
+        return 'Subtle';
+      case HapticsStrength.normal:
+        return 'Normal';
+      case HapticsStrength.strong:
+        return 'Strong';
+    }
+  }
+
+  Future<void> _setSessionHaptics(
+    BuildContext context,
+    PlayerProvider player,
+    HapticsStrength strength,
+  ) async {
+    final sessionId = player.currentSession?.id;
+    if (sessionId == null) return;
+    player.setReaderHapticsStrength(strength);
+    await context.read<SessionProvider>().updateSessionHaptics(
+          sessionId,
+          strength,
+        );
   }
 
   Widget _buildSettingLabel(String label, ThemeData theme) {
@@ -547,7 +628,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ThemeData theme,
   ) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        HapticsService.selection();
+        onTap();
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
@@ -582,12 +666,14 @@ class _WpmSlider extends StatefulWidget {
   final Color accentColor;
   final ValueChanged<int> onChanged;
   final Color textColor;
+  final HapticsStrength hapticsStrength;
 
   const _WpmSlider({
     required this.initialWpm,
     required this.accentColor,
     required this.onChanged,
     required this.textColor,
+    required this.hapticsStrength,
   });
 
   @override
@@ -616,9 +702,11 @@ class _WpmSliderState extends State<_WpmSlider> {
             activeColor: widget.accentColor,
             inactiveColor: widget.textColor.withValues(alpha: 0.2),
             onChanged: (value) {
+              HapticsService.scrubTick(strength: widget.hapticsStrength);
               setState(() => _wpm = value);
             },
             onChangeEnd: (value) {
+              HapticsService.selection(strength: widget.hapticsStrength);
               widget.onChanged(value.round());
             },
           ),

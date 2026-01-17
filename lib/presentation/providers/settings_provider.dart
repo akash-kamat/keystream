@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Reader background presets
 class ReaderBackground {
@@ -47,6 +48,7 @@ class SettingsProvider extends ChangeNotifier {
 
   // Playback
   int _defaultWpm = 360;
+  String _readerHapticsStrength = 'subtle';
 
   SettingsProvider({required LocalStorageService storage})
     : _storage = storage {
@@ -66,6 +68,7 @@ class SettingsProvider extends ChangeNotifier {
   String get layout => _layout;
   String get spacing => _spacing;
   int get defaultWpm => _defaultWpm;
+  String get readerHapticsStrength => _readerHapticsStrength;
 
   double get spacingMultiplier {
     switch (_spacing) {
@@ -145,6 +148,15 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setReaderHapticsStrength(String strength) {
+    _readerHapticsStrength = strength;
+    _storage.setReaderHapticsStrength(strength);
+    HapticsService.setGlobalStrength(
+      HapticsStrengthX.fromId(strength),
+    );
+    notifyListeners();
+  }
+
   void _loadSettings() {
     _themePresetId = _storage.getThemePresetId();
     _followSystemTheme = _storage.getFollowSystemTheme();
@@ -154,5 +166,9 @@ class SettingsProvider extends ChangeNotifier {
     _layout = _storage.getLayout();
     _spacing = _storage.getSpacing();
     _defaultWpm = _storage.getDefaultWpm();
+    _readerHapticsStrength = _storage.getReaderHapticsStrength();
+    HapticsService.setGlobalStrength(
+      HapticsStrengthX.fromId(_readerHapticsStrength),
+    );
   }
 }

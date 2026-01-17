@@ -11,6 +11,7 @@ class SessionModel {
   final ProcessingStatus status;
   final double progress; // 0.0 to 1.0
   final String? errorMessage;
+  final String hapticsStrength;
 
   SessionModel({
     required this.id,
@@ -21,6 +22,7 @@ class SessionModel {
     this.status = ProcessingStatus.completed,
     this.progress = 1.0,
     this.errorMessage,
+    this.hapticsStrength = 'subtle',
   });
 
   SessionModel copyWith({
@@ -32,6 +34,7 @@ class SessionModel {
     ProcessingStatus? status,
     double? progress,
     String? errorMessage,
+    String? hapticsStrength,
   }) {
     return SessionModel(
       id: id ?? this.id,
@@ -42,6 +45,7 @@ class SessionModel {
       status: status ?? this.status,
       progress: progress ?? this.progress,
       errorMessage: errorMessage ?? this.errorMessage,
+      hapticsStrength: hapticsStrength ?? this.hapticsStrength,
     );
   }
 
@@ -54,6 +58,7 @@ class SessionModel {
     'status': status.index,
     'progress': progress,
     'errorMessage': errorMessage,
+    'hapticsStrength': hapticsStrength,
   };
 
   factory SessionModel.fromJson(Map<String, dynamic> json) => SessionModel(
@@ -69,5 +74,6 @@ class SessionModel {
         : ProcessingStatus.completed,
     progress: (json['progress'] as num?)?.toDouble() ?? 1.0,
     errorMessage: json['errorMessage'] as String?,
+    hapticsStrength: json['hapticsStrength'] as String? ?? 'subtle',
   );
 }

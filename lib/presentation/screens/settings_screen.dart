@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/session_provider.dart';
 import 'appearance_screen.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Settings screen for app preferences
 class SettingsScreen extends StatelessWidget {
@@ -34,8 +35,38 @@ class SettingsScreen extends StatelessWidget {
                     min: 60,
                     max: 800,
                     divisions: 74,
-                    onChanged: (value) => settings.setDefaultWpm(value.round()),
+                    onChanged: (value) {
+                      HapticsService.scrubTick();
+                      settings.setDefaultWpm(value.round());
+                    },
                   ),
+                ),
+              ),
+
+              // Reader haptics
+              ListTile(
+                leading: const Icon(Icons.vibration),
+                title: const Text('Reader haptics'),
+                subtitle: Text(_hapticsLabel(settings.readerHapticsStrength)),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: HapticsStrength.values.map((strength) {
+                    final isSelected =
+                        settings.readerHapticsStrength == strength.id;
+                    return _buildOptionChip(
+                      context,
+                      _hapticsLabel(strength.id),
+                      isSelected,
+                      () {
+                        HapticsService.selection();
+                        settings.setReaderHapticsStrength(strength.id);
+                      },
+                    );
+                  }).toList(),
                 ),
               ),
 
@@ -63,6 +94,7 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: Text(settings.currentThemePreset.name),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
+                  HapticsService.tap();
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const AppearanceScreen()),
@@ -86,7 +118,10 @@ class SettingsScreen extends StatelessWidget {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
                 subtitle: const Text('Delete all saved reading sessions'),
-                onTap: () => _confirmClearSessions(context),
+                onTap: () {
+                  HapticsService.tap();
+                  _confirmClearSessions(context);
+                },
               ),
 
               const SizedBox(height: 32),
@@ -133,6 +168,57 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildOptionChip(
+    BuildContext context,
+    String label,
+    bool isSelected,
+    VoidCallback onTap,
+  ) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? theme.colorScheme.primary.withValues(alpha: 0.2)
+              : theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurfaceVariant,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _hapticsLabel(String strength) {
+    switch (strength) {
+      case 'off':
+        return 'Off';
+      case 'subtle':
+        return 'Subtle';
+      case 'normal':
+        return 'Normal';
+      case 'strong':
+        return 'Strong';
+      default:
+        return 'Subtle';
+    }
   }
 
   Future<void> _confirmClearSessions(BuildContext context) async {

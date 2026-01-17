@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
+import '../../core/utils/haptics_service.dart';
 
 /// Beautiful theme picker screen like the reference screenshot
 class AppearanceScreen extends StatelessWidget {
@@ -80,7 +81,10 @@ class AppearanceScreen extends StatelessWidget {
               subtitle: 'Auto-switch between light and dark themes',
               trailing: Switch(
                 value: settings.followSystemTheme,
-                onChanged: settings.setFollowSystemTheme,
+                onChanged: (value) {
+                  HapticsService.selection();
+                  settings.setFollowSystemTheme(value);
+                },
               ),
             ),
             const SizedBox(height: 40),
@@ -138,7 +142,10 @@ class _ThemePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        HapticsService.selection();
+        onTap();
+      },
       child: Column(
         children: [
           AnimatedContainer(
