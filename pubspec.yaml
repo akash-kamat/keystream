@@ -55,6 +55,7 @@ dependencies:
   docx_to_text: ^1.0.1
   syncfusion_flutter_pdf: ^32.1.23
   flutter_local_notifications: ^19.5.0
+  share_handler: ^0.0.25
 
 dev_dependencies:
   flutter_test:

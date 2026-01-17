@@ -6,6 +6,7 @@ import '../widgets/session_card.dart';
 import '../widgets/branded_title.dart';
 import '../widgets/expandable_fab.dart';
 import '../../data/services/file_parsing_service.dart';
+import '../../data/services/share_handler_service.dart';
 import 'new_session_screen.dart';
 import 'player_screen.dart';
 import '../../data/models/session_model.dart';
@@ -23,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isSelectionMode = false;
   final Set<String> _selectedIds = {};
+  final ShareHandlerService _shareHandlerService = ShareHandlerService();
 
   @override
   void initState() {
@@ -31,7 +33,51 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SessionProvider>().loadSessions();
       context.read<SessionProvider>().requestPermissions();
+      _initShareHandler();
     });
+  }
+
+  @override
+  void dispose() {
+    _shareHandlerService.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initShareHandler() async {
+    await _shareHandlerService.init(
+      onText: (text) async {
+        if (!mounted) return;
+        await _handleTextProcessing(context, text);
+      },
+      onFile: (path) async {
+        if (!mounted) return;
+        await _handleSharedFile(context, path);
+      },
+    );
+  }
+
+  Future<void> _handleSharedFile(BuildContext context, String path) async {
+    try {
+      final fileService = FileParsingService();
+      final text = await fileService.parseFileFromPath(path);
+
+      if (text != null && text.isNotEmpty && context.mounted) {
+        await _handleTextProcessing(context, text);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unsupported or empty shared file')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error parsing shared file: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
   }
 
   void _toggleSelectionMode() {

@@ -33,6 +33,29 @@ class FileParsingService {
     }
   }
 
+  /// Parses a file from a given path. Returns null if unsupported or missing.
+  Future<String?> parseFileFromPath(String path) async {
+    final file = File(path);
+    if (!await file.exists()) return null;
+
+    final extension = path.split('.').last.toLowerCase();
+
+    if (extension == 'pdf') {
+      return _parsePdf(file);
+    } else if (extension == 'docx' || extension == 'doc') {
+      return _parseDocx(file);
+    } else if (extension == 'txt' || extension == 'md') {
+      try {
+        final text = await file.readAsString();
+        return text.trim();
+      } catch (e) {
+        throw Exception('Failed to read text file: $e');
+      }
+    }
+
+    return null;
+  }
+
   Future<String> _parsePdf(File file) async {
     PdfDocument? document;
     try {
