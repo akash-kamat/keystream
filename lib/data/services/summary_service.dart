@@ -1,16 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/utils/logger.dart';
+import 'secrets_service.dart';
 
 /// Service for summarizing text using Groq's LLaMA model
 class SummaryService {
   static const String _baseUrl =
       'https://api.groq.com/openai/v1/chat/completions';
   static const String _model = 'llama-3.1-8b-instant';
-
-  // Your Groq API key
-  static const String _apiKey =
-      'REDACTED_API_KEY';
 
   static const String _systemPrompt = '''
 You are a professional summarization assistant.
@@ -105,10 +102,11 @@ Do not include headings, titles, quotes, markdown, or extra commentary.
 
     while (attempts < maxAttempts) {
       try {
+        final apiKey = await SecretsService.getGroqApiKey();
         final response = await http.post(
           Uri.parse(_baseUrl),
           headers: {
-            'Authorization': 'Bearer $_apiKey',
+            'Authorization': 'Bearer $apiKey',
             'Content-Type': 'application/json',
           },
           body: jsonEncode({
