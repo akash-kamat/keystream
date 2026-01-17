@@ -1,0 +1,37 @@
+﻿Analyzing minebook...                                           
+
+   info - Invalid regular expression syntax - lib\data\services\groq_service.dart:135:40 - valid_regexps
+  error - Expected to find ';' - lib\data\services\groq_service.dart:135:40 - expected_token
+warning - Dead code - lib\data\services\groq_service.dart:135:47 - dead_code
+  error - 2 positional arguments expected by 'replaceAll', but 1 found - lib\data\services\groq_service.dart:135:47 - not_enough_positional_arguments
+  error - Expected an identifier - lib\data\services\groq_service.dart:135:47 - missing_identifier
+  error - Expected to find ')' - lib\data\services\groq_service.dart:135:47 - expected_token
+  error - Unexpected text ']' - lib\data\services\groq_service.dart:135:47 - unexpected_token
+  error - Expected an identifier - lib\data\services\groq_service.dart:135:48 - missing_identifier
+  error - Expected an identifier - lib\data\services\groq_service.dart:135:49 - missing_identifier
+   info - Unnecessary escape in string literal - lib\data\services\groq_service.dart:135:52 - unnecessary_string_escapes
+  error - Expected an identifier - lib\data\services\groq_service.dart:135:57 - missing_identifier
+  error - Expected to find ';' - lib\data\services\groq_service.dart:135:57 - expected_token
+  error - Unterminated string literal - lib\data\services\groq_service.dart:135:71 - unterminated_string_literal
+  error - Expected to find ']' - lib\data\services\groq_service.dart:136:7 - expected_token
+   info - 'value' is deprecated and shouldn't be used. Use component accessors like .r or .g, or toARGB32 for an explicit conversion - lib\presentation\providers\settings_provider.dart:132:48 - deprecated_member_use
+warning - Unused import: '../widgets/playback_controls.dart' - lib\presentation\screens\player_screen.dart:6:8 - unused_import
+   info - 'value' is deprecated and shouldn't be used. Use component accessors like .r or .g, or toARGB32 for an explicit conversion - lib\presentation\screens\settings_screen.dart:230:24 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use component accessors like .r or .g, or toARGB32 for an explicit conversion - lib\presentation\screens\settings_screen.dart:230:39 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use component accessors like .r or .g, or toARGB32 for an explicit conversion - lib\presentation\screens\settings_screen.dart:256:59 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use component accessors like .r or .g, or toARGB32 for an explicit conversion - lib\presentation\screens\settings_screen.dart:256:81 - deprecated_member_use
+
+flutter : 20 issues found. (ran in 
+39.8s)
+At line:1 char:1
++ flutter analyze 2>&1 | Out-File 
+-FilePath analyze_output.txt 
+-Encodin ...
++ ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpe 
+   cified: (20 issues found. (ran i  
+  n 39.8s):String) [], RemoteExcep   
+ tion
+    + FullyQualifiedErrorId : Native 
+   CommandError
+ 
