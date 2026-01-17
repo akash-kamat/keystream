@@ -7,6 +7,7 @@ import '../widgets/branded_title.dart';
 import '../widgets/expandable_fab.dart';
 import '../../data/services/file_parsing_service.dart';
 import '../../data/services/share_handler_service.dart';
+import '../../data/services/firecrawl_service.dart';
 import '../../core/utils/haptics_service.dart';
 import 'new_session_screen.dart';
 import 'player_screen.dart';
@@ -233,6 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
           : ExpandableFab(
               onText: () => _navigateToNewSession(context),
               onUpload: () => _uploadFile(context),
+              onUrl: () => _promptForUrl(context),
             ),
     );
   }
@@ -273,6 +275,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final hapticsStrength = HapticsStrengthX.fromId(
       settingsProvider.readerHapticsStrength,
     );
+
+    if (_isLikelyUrl(text)) {
+      await _handleUrlImport(context, text);
+      return;
+    }
 
     // Case 1: Long text - Process in background
     if (text.length >= kBackgroundThreshold) {
@@ -340,6 +347,90 @@ class _HomeScreenState extends State<HomeScreen> {
         ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
+  }
+
+  Future<void> _promptForUrl(BuildContext context) async {
+    final controller = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Import from URL'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'https://...'),
+          keyboardType: TextInputType.url,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    );
+
+    if (url != null && url.isNotEmpty && context.mounted) {
+      await _handleUrlImport(
+        context,
+        url,
+      );
+    }
+  }
+
+  Future<void> _handleUrlImport(
+    BuildContext context,
+    String url,
+  ) async {
+    try {
+      final service = FirecrawlService();
+
+      if (!context.mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Importing article...'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final cleanedText = await service.scrapeToCleanText(url);
+      if (!context.mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+
+      await _handleTextProcessing(context, cleanedText);
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to import URL: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+  }
+
+  bool _isLikelyUrl(String text) {
+    final trimmed = text.trim();
+    final uri = Uri.tryParse(trimmed);
+    return uri != null && (uri.isScheme('http') || uri.isScheme('https'));
   }
 
   Future<void> _waitForCompletion(

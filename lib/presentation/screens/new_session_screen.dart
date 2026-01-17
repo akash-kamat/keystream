@@ -6,6 +6,7 @@ import '../providers/player_provider.dart';
 import '../../data/models/session_model.dart';
 import 'player_screen.dart';
 import '../../core/utils/haptics_service.dart';
+import '../../data/services/firecrawl_service.dart';
 
 /// Screen for creating a new reading session
 class NewSessionScreen extends StatefulWidget {
@@ -101,6 +102,14 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
                       textCapitalization: TextCapitalization.sentences,
                     ),
                     const SizedBox(height: 16),
+
+                      // Import from URL
+                      OutlinedButton.icon(
+                        onPressed: () => _promptForUrl(context),
+                        icon: const Icon(Icons.link_rounded),
+                        label: const Text('Import from URL'),
+                      ),
+                      const SizedBox(height: 16),
 
                     // Word count
                     ValueListenableBuilder(
@@ -244,6 +253,80 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
+
+  Future<void> _promptForUrl(BuildContext context) async {
+    final controller = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Import from URL'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'https://...'),
+          keyboardType: TextInputType.url,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    );
+
+    if (url != null && url.isNotEmpty && context.mounted) {
+      await _handleUrlImport(context, url);
+    }
+  }
+
+  Future<void> _handleUrlImport(BuildContext context, String url) async {
+    try {
+      final service = FirecrawlService();
+      if (!mounted) return;
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Importing article...'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final cleanedText = await service.scrapeToCleanText(url);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+
+      setState(() {
+        _textController.text = cleanedText;
+      });
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to import URL: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
       }
     }
   }

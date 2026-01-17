@@ -25,4 +25,15 @@ class SecretsService {
     }
     return key.trim();
   }
+
+  static Future<String> getFirecrawlApiKey() async {
+    if (_cache == null) {
+      await _load();
+    }
+    final key = _cache?['FIRECRAWL_API_KEY'] as String?;
+    if (key == null || key.trim().isEmpty) {
+      throw Exception('FIRECRAWL_API_KEY missing in secrets.json');
+    }
+    return key.trim();
+  }
 }

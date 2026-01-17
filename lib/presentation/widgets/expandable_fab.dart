@@ -4,11 +4,13 @@ import '../../core/utils/haptics_service.dart';
 class ExpandableFab extends StatefulWidget {
   final VoidCallback onText;
   final VoidCallback onUpload;
+  final VoidCallback onUrl;
 
   const ExpandableFab({
     super.key,
     required this.onText,
     required this.onUpload,
+    required this.onUrl,
   });
 
   @override
@@ -39,9 +41,7 @@ class _ExpandableFabState extends State<ExpandableFab> {
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOutBack,
           width: 56,
-          height: _isExpanded
-              ? 180
-              : 56, // Increased slightly to avoid overflow
+            height: _isExpanded ? 240 : 56,
           decoration: BoxDecoration(
             color: theme.colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(28),
@@ -59,7 +59,7 @@ class _ExpandableFabState extends State<ExpandableFab> {
                 ? SingleChildScrollView(
                     physics: const NeverScrollableScrollPhysics(),
                     child: SizedBox(
-                      height: 180,
+                      height: 240,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
@@ -69,6 +69,14 @@ class _ExpandableFabState extends State<ExpandableFab> {
                             onTap: () {
                               _toggle();
                               widget.onUpload();
+                            },
+                          ),
+                          _FabOption(
+                            icon: Icons.link_rounded,
+                            tooltip: 'Import URL',
+                            onTap: () {
+                              _toggle();
+                              widget.onUrl();
                             },
                           ),
                           _FabOption(
