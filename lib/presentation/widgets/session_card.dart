@@ -5,6 +5,7 @@ import '../providers/session_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import '../screens/player_screen.dart';
+import '../screens/session_details_screen.dart';
 import '../../core/utils/haptics_service.dart';
 
 /// Session card widget for displaying session info
@@ -154,6 +155,16 @@ class SessionCard extends StatelessWidget {
                   ),
                   itemBuilder: (context) => [
                     const PopupMenuItem(
+                      value: 'details',
+                      child: Row(
+                        children: [
+                          Icon(Icons.info_outline, size: 20),
+                          SizedBox(width: 12),
+                          Text('Details'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
                       value: 'rename',
                       child: Row(
                         children: [
@@ -176,7 +187,14 @@ class SessionCard extends StatelessWidget {
                   ],
                   onSelected: (value) {
                     HapticsService.tap();
-                    if (value == 'rename') {
+                    if (value == 'details') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SessionDetailsScreen(session: session),
+                        ),
+                      );
+                    } else if (value == 'rename') {
                       _showRenameDialog(context);
                     } else if (value == 'delete') {
                       onDelete?.call();

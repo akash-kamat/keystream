@@ -1,3 +1,5 @@
+import 'package:hive/hive.dart';
+
 /// Processing status for background jobs
 enum ProcessingStatus { pending, processing, completed, failed }
 
@@ -76,4 +78,53 @@ class SessionModel {
     errorMessage: json['errorMessage'] as String?,
     hapticsStrength: json['hapticsStrength'] as String? ?? 'subtle',
   );
+}
+
+class SessionModelAdapter extends TypeAdapter<SessionModel> {
+  @override
+  final int typeId = 1;
+
+  @override
+  SessionModel read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{};
+    for (var i = 0; i < numOfFields; i++) {
+      fields[reader.readByte()] = reader.read();
+    }
+    return SessionModel(
+      id: fields[0] as String,
+      title: fields[1] as String,
+      originalText: fields[2] as String,
+      createdAt: fields[3] as DateTime,
+      lastPlayedAt: fields[4] as DateTime?,
+      status: ProcessingStatus.values[fields[5] as int],
+      progress: fields[6] as double,
+      errorMessage: fields[7] as String?,
+      hapticsStrength: fields[8] as String? ?? 'subtle',
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, SessionModel obj) {
+    writer
+      ..writeByte(9)
+      ..writeByte(0)
+      ..write(obj.id)
+      ..writeByte(1)
+      ..write(obj.title)
+      ..writeByte(2)
+      ..write(obj.originalText)
+      ..writeByte(3)
+      ..write(obj.createdAt)
+      ..writeByte(4)
+      ..write(obj.lastPlayedAt)
+      ..writeByte(5)
+      ..write(obj.status.index)
+      ..writeByte(6)
+      ..write(obj.progress)
+      ..writeByte(7)
+      ..write(obj.errorMessage)
+      ..writeByte(8)
+      ..write(obj.hapticsStrength);
+  }
 }

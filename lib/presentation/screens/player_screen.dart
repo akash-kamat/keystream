@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/session_provider.dart';
+import '../providers/session_extras_provider.dart';
 import '../widgets/keyword_display.dart';
 import '../../core/utils/haptics_service.dart';
 
@@ -117,6 +118,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
           actions: [
             IconButton(
+              icon: const Icon(Icons.bookmark_add_outlined),
+              tooltip: 'Add bookmark',
+              onPressed: () => _addBookmark(context, playerProvider),
+            ),
+            IconButton(
+              icon: const Icon(Icons.highlight_alt_outlined),
+              tooltip: 'Highlight word',
+              onPressed: () => _addHighlight(context, playerProvider, settings),
+            ),
+            IconButton(
               icon: const Icon(Icons.replay),
               tooltip: 'Restart',
               onPressed: () {
@@ -214,6 +225,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _addBookmark(
+    BuildContext context,
+    PlayerProvider player,
+  ) async {
+    final sessionId = player.currentSession?.id;
+    if (sessionId == null) return;
+
+    final word = player.currentWord;
+    await context.read<SessionExtrasProvider>().addBookmark(
+          sessionId: sessionId,
+          wordIndex: player.currentIndex,
+          label: word.isEmpty ? null : word,
+        );
+
+    if (context.mounted) {
+      HapticsService.selection(
+        strength: player.readerHapticsStrength,
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bookmark added')),
+      );
+    }
+  }
+
+  Future<void> _addHighlight(
+    BuildContext context,
+    PlayerProvider player,
+    SettingsProvider settings,
+  ) async {
+    final sessionId = player.currentSession?.id;
+    if (sessionId == null) return;
+
+    await context.read<SessionExtrasProvider>().addHighlight(
+          sessionId: sessionId,
+          startIndex: player.currentIndex,
+          endIndex: player.currentIndex,
+          color: settings.accentColor.value,
+        );
+
+    if (context.mounted) {
+      HapticsService.selection(
+        strength: player.readerHapticsStrength,
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Highlight added')),
+      );
+    }
   }
 
   Widget _buildEditableTitle(String sessionId) {
