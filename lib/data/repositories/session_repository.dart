@@ -1,12 +1,10 @@
 import 'package:uuid/uuid.dart';
 import '../models/session_model.dart';
 import '../services/local_storage_service.dart';
-import '../services/summary_service.dart';
 
 /// Simple repository for managing reading sessions
 class SessionRepository {
   final LocalStorageService _storageService;
-  final SummaryService _summaryService = SummaryService();
   final Uuid _uuid = const Uuid();
 
   SessionRepository({required LocalStorageService storageService})
@@ -21,23 +19,28 @@ class SessionRepository {
     String? title,
     String density = 'medium',
   }) async {
-    // Summarize the text first
-    final summarizedText = await _summaryService.summarize(text);
-
+    // Return pending session immediately - processing happens in background
     final session = SessionModel(
       id: _uuid.v4(),
       title: title?.isNotEmpty == true
           ? title!
-          : _generateTitle(summarizedText),
-      originalText: summarizedText, // Store summarized text
+          : _generateTitle(text), // Use raw text for initial title
+      originalText: text,
       createdAt: DateTime.now(),
+      status: ProcessingStatus.pending,
+      progress: 0.0,
     );
 
     await _storageService.saveSession(session);
     return session;
   }
 
+  Future<void> updateSession(SessionModel session) async {
+    await _storageService.saveSession(session);
+  }
+
   String _generateTitle(String text) {
+    if (text.isEmpty) return 'Untitled';
     final words = text
         .split(RegExp(r'\s+'))
         .where((w) => w.length > 2)

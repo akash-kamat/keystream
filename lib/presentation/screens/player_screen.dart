@@ -39,134 +39,167 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 1. Watch settings - this only rebuilds when settings change, not on player ticks
     final settings = context.watch<SettingsProvider>();
+    final playerProvider = context.read<PlayerProvider>();
 
-    return Consumer<PlayerProvider>(
-      builder: (context, player, child) {
-        final session = player.currentSession;
+    // 2. Pre-calculate Theme (only depends on settings)
+    final globalTheme = Theme.of(context);
+    final isReaderDark = settings.readerBackground.computeLuminance() < 0.5;
+    final readerTheme = globalTheme.copyWith(
+      scaffoldBackgroundColor: settings.readerBackground,
+      brightness: isReaderDark ? Brightness.dark : Brightness.light,
+      appBarTheme: globalTheme.appBarTheme.copyWith(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: IconThemeData(
+          color: isReaderDark ? Colors.white70 : Colors.black87,
+        ),
+        titleTextStyle: TextStyle(
+          color: isReaderDark ? Colors.white70 : Colors.black87,
+          fontSize: 16,
+        ),
+      ),
+      textTheme: globalTheme.textTheme.apply(
+        bodyColor: isReaderDark ? Colors.white70 : Colors.black87,
+        displayColor: isReaderDark ? Colors.white : Colors.black,
+      ),
+      iconTheme: IconThemeData(
+        color: isReaderDark ? Colors.white70 : Colors.black87,
+      ),
+    );
 
-        if (session == null) {
-          return Scaffold(
-            appBar: AppBar(),
-            body: const Center(child: Text('No session loaded')),
-          );
-        }
+    // 3. Initial null check for session (using select to avoid unnecessary rebuilds)
+    // We only need to know if session is null initially or if it becomes null
+    final hasSession = context.select<PlayerProvider, bool>(
+      (p) => p.currentSession != null,
+    );
 
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            scaffoldBackgroundColor: settings.readerBackground,
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-            ),
+    if (!hasSession) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('No session loaded')),
+      );
+    }
+
+    return Theme(
+      data: readerTheme,
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              playerProvider.pause();
+              Navigator.pop(context);
+            },
           ),
-          child: Scaffold(
-            extendBodyBehindAppBar: true,
-            appBar: AppBar(
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white70),
-                onPressed: () {
-                  player.pause();
-                  Navigator.pop(context);
-                },
-              ),
-              title: _isEditingTitle
-                  ? _buildEditableTitle(session.id)
+          // Only rebuild title if it changes
+          title: Selector<PlayerProvider, String>(
+            selector: (_, p) => p.currentSession?.title ?? '',
+            builder: (context, title, _) {
+              return _isEditingTitle
+                  ? _buildEditableTitle(playerProvider.currentSession!.id)
                   : GestureDetector(
                       onTap: () {
-                        _titleController.text = session.title;
+                        _titleController.text = title;
                         setState(() => _isEditingTitle = true);
                       },
                       child: Text(
-                        session.title,
+                        title,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 16,
-                        ),
+                        style: readerTheme.textTheme.titleMedium,
                       ),
-                    ),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.replay, color: Colors.white70),
-                  tooltip: 'Restart',
-                  onPressed: player.restart,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.tune, color: Colors.white70),
-                  tooltip: 'Settings',
-                  onPressed: () =>
-                      _showSettingsSheet(context, player, settings),
-                ),
-              ],
+                    );
+            },
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.replay),
+              tooltip: 'Restart',
+              onPressed: playerProvider.restart,
             ),
-            body: SafeArea(
-              child: Column(
-                children: [
-                  // Main word display
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: player.togglePlayPause,
-                      child: Container(
-                        color: Colors.transparent,
-                        child: Stack(
-                          children: [
-                            // Crosshair background
-                            if (settings.crosshairEnabled)
-                              Center(
-                                child: Container(
-                                  width: double.infinity,
-                                  height: 60,
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      top: BorderSide(
-                                        color: settings.accentColor.withValues(
-                                          alpha: 0.3,
-                                        ),
-                                        width: 1,
-                                      ),
-                                      bottom: BorderSide(
-                                        color: settings.accentColor.withValues(
-                                          alpha: 0.3,
-                                        ),
-                                        width: 1,
-                                      ),
+            IconButton(
+              icon: const Icon(Icons.tune),
+              tooltip: 'Settings',
+              onPressed: () => _showSettingsSheet(
+                context,
+                playerProvider,
+                settings,
+                globalTheme,
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Main word display - consumes PlayerProvider for word updates
+              Expanded(
+                child: GestureDetector(
+                  onTap: playerProvider.togglePlayPause,
+                  child: Container(
+                    // Transparent container for hit testing
+                    color: Colors.transparent,
+                    child: Stack(
+                      children: [
+                        // Crosshair depends only on settings, so it's static relative to player ticks
+                        if (settings.crosshairEnabled)
+                          Center(
+                            child: Container(
+                              width: double.infinity,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(
+                                    color: settings.accentColor.withValues(
+                                      alpha: 0.3,
                                     ),
+                                    width: 1,
+                                  ),
+                                  bottom: BorderSide(
+                                    color: settings.accentColor.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                    width: 1,
                                   ),
                                 ),
                               ),
-                            // Word display
-                            Center(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: KeywordDisplay(
-                                  currentWord: player.currentWord,
-                                  previousWord: player.previousWord,
-                                  nextWord: player.nextWord,
-                                  isPlaying: player.isPlaying,
-                                  accentColor: settings.accentColor,
-                                  typography: settings.typography,
-                                  layout: settings.layout,
-                                  spacingMultiplier: settings.spacingMultiplier,
-                                ),
+                            ),
+                          ),
+                        // Word display - needs frequent updates
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Consumer<PlayerProvider>(
+                              builder: (context, player, _) => KeywordDisplay(
+                                currentWord: player.currentWord,
+                                previousWord: player.previousWord,
+                                nextWord: player.nextWord,
+                                isPlaying: player.isPlaying,
+                                accentColor: settings.accentColor,
+                                typography: settings.typography,
+                                layout: settings.layout,
+                                spacingMultiplier: settings.spacingMultiplier,
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-
-                  // Controls
-                  _buildControls(player, settings),
-                ],
+                ),
               ),
-            ),
+
+              // Controls - needs frequent updates for slider/progress
+              Consumer<PlayerProvider>(
+                builder: (context, player, _) =>
+                    _buildControls(player, settings),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -174,7 +207,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return TextField(
       controller: _titleController,
       autofocus: true,
-      style: const TextStyle(color: Colors.white, fontSize: 16),
+      style: Theme.of(context).textTheme.titleMedium,
       decoration: const InputDecoration(
         border: InputBorder.none,
         isDense: true,
@@ -210,16 +243,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               Text(
                 '${player.currentIndex + 1} / ${player.totalWords}',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.5),
-                  fontSize: 12,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
                 ),
               ),
               Text(
                 '${player.wpm} WPM',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.5),
-                  fontSize: 12,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
                 ),
               ),
             ],
@@ -230,7 +265,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           SliderTheme(
             data: SliderThemeData(
               activeTrackColor: settings.accentColor,
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.15),
+              inactiveTrackColor: Theme.of(
+                context,
+              ).primaryColor.withValues(alpha: 0.15),
               thumbColor: settings.accentColor,
               overlayColor: settings.accentColor.withValues(alpha: 0.2),
               trackHeight: 4,
@@ -259,7 +296,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onPressed: () => player.skipBackward(10),
                 icon: const Icon(Icons.replay_10),
                 iconSize: 32,
-                color: Colors.white.withValues(alpha: 0.7),
+                // Color handled by Theme
               ),
               const SizedBox(width: 24),
 
@@ -275,7 +312,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onPressed: player.togglePlayPause,
                   icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow),
                   iconSize: 36,
-                  color: Colors.white,
+                  color:
+                      Colors.white, // Keep white for contrast on accent color
                 ),
               ),
               const SizedBox(width: 24),
@@ -284,7 +322,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onPressed: () => player.skipForward(10),
                 icon: const Icon(Icons.forward_10),
                 iconSize: 32,
-                color: Colors.white.withValues(alpha: 0.7),
+                // Color handled by Theme
               ),
             ],
           ),
@@ -297,10 +335,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     BuildContext context,
     PlayerProvider player,
     SettingsProvider settings,
+    ThemeData theme,
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A1A),
+      backgroundColor: theme.colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -323,34 +362,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.white24,
+                      color: theme.dividerColor,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                const Text(
+                Text(
                   'Reader Settings',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
+                  style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 24),
 
                 // WPM Slider
-                _buildSettingLabel('Speed'),
+                _buildSettingLabel('Speed', theme),
                 _WpmSlider(
                   initialWpm: player.wpm,
                   accentColor: settings.accentColor,
                   onChanged: (value) => player.setWpm(value),
+                  textColor: theme.textTheme.bodyMedium?.color ?? Colors.white,
                 ),
                 const SizedBox(height: 16),
 
                 // Layout
-                _buildSettingLabel('Layout'),
+                _buildSettingLabel('Layout', theme),
                 Row(
                   children: [
                     _buildOptionChip(
@@ -358,6 +396,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       settings.layout == 'horizontal',
                       () => settings.setLayout('horizontal'),
                       settings.accentColor,
+                      theme,
                     ),
                     const SizedBox(width: 8),
                     _buildOptionChip(
@@ -365,13 +404,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       settings.layout == 'vertical',
                       () => settings.setLayout('vertical'),
                       settings.accentColor,
+                      theme,
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
 
                 // Crosshair
-                _buildSettingLabel('Crosshair'),
+                _buildSettingLabel('Crosshair', theme),
                 Row(
                   children: [
                     _buildOptionChip(
@@ -379,6 +419,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       !settings.crosshairEnabled,
                       () => settings.setCrosshairEnabled(false),
                       settings.accentColor,
+                      theme,
                     ),
                     const SizedBox(width: 8),
                     _buildOptionChip(
@@ -386,13 +427,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       settings.crosshairEnabled,
                       () => settings.setCrosshairEnabled(true),
                       settings.accentColor,
+                      theme,
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
 
                 // Spacing
-                _buildSettingLabel('Spacing'),
+                _buildSettingLabel('Spacing', theme),
                 Row(
                   children: [
                     _buildOptionChip(
@@ -400,6 +442,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       settings.spacing == 'compact',
                       () => settings.setSpacing('compact'),
                       settings.accentColor,
+                      theme,
                     ),
                     const SizedBox(width: 8),
                     _buildOptionChip(
@@ -407,6 +450,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       settings.spacing == 'normal',
                       () => settings.setSpacing('normal'),
                       settings.accentColor,
+                      theme,
                     ),
                     const SizedBox(width: 8),
                     _buildOptionChip(
@@ -414,13 +458,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       settings.spacing == 'relaxed',
                       () => settings.setSpacing('relaxed'),
                       settings.accentColor,
+                      theme,
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
 
                 // Background
-                _buildSettingLabel('Background'),
+                _buildSettingLabel('Background', theme),
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -439,7 +484,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           border: Border.all(
                             color: isSelected
                                 ? settings.accentColor
-                                : Colors.white24,
+                                : theme.dividerColor,
                             width: isSelected ? 2 : 1,
                           ),
                         ),
@@ -457,7 +502,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 const SizedBox(height: 16),
 
                 // Typography
-                _buildSettingLabel('Typography'),
+                _buildSettingLabel('Typography', theme),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -468,6 +513,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       isSelected,
                       () => settings.setTypography(preset.fontFamily),
                       settings.accentColor,
+                      theme,
                     );
                   }).toList(),
                 ),
@@ -480,14 +526,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  Widget _buildSettingLabel(String label) {
+  Widget _buildSettingLabel(String label, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         label,
-        style: const TextStyle(
-          color: Colors.white54,
-          fontSize: 12,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -499,6 +544,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     bool isSelected,
     VoidCallback onTap,
     Color accentColor,
+    ThemeData theme,
   ) {
     return GestureDetector(
       onTap: onTap,
@@ -507,17 +553,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         decoration: BoxDecoration(
           color: isSelected
               ? accentColor.withValues(alpha: 0.2)
-              : Colors.white.withValues(alpha: 0.05),
+              : theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? accentColor : Colors.white24,
+            color: isSelected ? accentColor : Colors.transparent,
             width: 1,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? accentColor : Colors.white70,
+            color: isSelected
+                ? accentColor
+                : theme.colorScheme.onSurfaceVariant,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
@@ -531,11 +581,13 @@ class _WpmSlider extends StatefulWidget {
   final int initialWpm;
   final Color accentColor;
   final ValueChanged<int> onChanged;
+  final Color textColor;
 
   const _WpmSlider({
     required this.initialWpm,
     required this.accentColor,
     required this.onChanged,
+    required this.textColor,
   });
 
   @override
@@ -562,7 +614,7 @@ class _WpmSliderState extends State<_WpmSlider> {
             max: 800,
             divisions: 74,
             activeColor: widget.accentColor,
-            inactiveColor: Colors.white24,
+            inactiveColor: widget.textColor.withValues(alpha: 0.2),
             onChanged: (value) {
               setState(() => _wpm = value);
             },
@@ -575,7 +627,7 @@ class _WpmSliderState extends State<_WpmSlider> {
           width: 80,
           child: Text(
             '${_wpm.round()} WPM',
-            style: const TextStyle(color: Colors.white70),
+            style: TextStyle(color: widget.textColor),
           ),
         ),
       ],

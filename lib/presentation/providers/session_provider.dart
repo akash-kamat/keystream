@@ -1,17 +1,120 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../data/models/session_model.dart';
 import '../../data/repositories/session_repository.dart';
+import '../../data/services/summary_service.dart';
+import '../../core/utils/logger.dart';
 
 /// Provider for managing sessions list and CRUD operations
 class SessionProvider extends ChangeNotifier {
   final SessionRepository _repository;
+  final SummaryService _summaryService = SummaryService();
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
 
   List<SessionModel> _sessions = [];
   bool _isLoading = false;
   String? _error;
 
   SessionProvider({required SessionRepository repository})
-    : _repository = repository;
+    : _repository = repository {
+    _initNotifications();
+  }
+
+  Future<void> _initNotifications() async {
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
+    // Basic initialization - platform specific packages handle the rest usually
+    const initSettings = InitializationSettings(android: androidSettings);
+    try {
+      await _notifications.initialize(initSettings);
+    } catch (e) {
+      Logger.error('Notification init failed: $e', 'SessionProvider');
+    }
+  }
+
+  Future<void> _processSession(
+    SessionModel session, {
+    bool notify = true,
+  }) async {
+    try {
+      Logger.info(
+        'Starting processing for session: ${session.id} (notify: $notify)',
+        'SessionProvider',
+      );
+      _updateSessionStatus(session, ProcessingStatus.processing, 0.0);
+
+      final summary = await _summaryService.summarizeLargeText(
+        session.originalText,
+        onProgress: (p) {
+          _updateSessionStatus(session, ProcessingStatus.processing, p);
+        },
+      );
+
+      final summaryPreview = summary.length > 100
+          ? summary.substring(0, 100)
+          : summary;
+      Logger.info(
+        'Summary length: ${summary.length}, Original length: ${session.originalText.length}. Content: $summaryPreview...',
+        'SessionProvider',
+      );
+
+      final updatedSession = session.copyWith(
+        originalText: summary,
+        status: ProcessingStatus.completed,
+        progress: 1.0,
+      );
+
+      await _repository.updateSession(updatedSession);
+
+      // Update local list
+      final index = _sessions.indexWhere((s) => s.id == session.id);
+      if (index != -1) {
+        _sessions[index] = updatedSession;
+        notifyListeners();
+      }
+
+      if (notify) {
+        await _showNotification(updatedSession.title);
+      }
+      Logger.success(
+        'Session processing completed: ${session.id}',
+        'SessionProvider',
+      );
+    } catch (e) {
+      Logger.error(
+        'Processing error for session ${session.id}: $e',
+        'SessionProvider',
+      );
+      _updateSessionStatus(
+        session,
+        ProcessingStatus.failed,
+        0.0,
+        error: 'Summarization failed: $e',
+      );
+    }
+  }
+
+  Future<void> _showNotification(String title) async {
+    try {
+      const androidDetails = AndroidNotificationDetails(
+        'processing_channel',
+        'Processing Status',
+        channelDescription: 'Notifications for file parsing status',
+        importance: Importance.low,
+      );
+      const details = NotificationDetails(android: androidDetails);
+      await _notifications.show(
+        0,
+        'Ready to Read',
+        '$title is ready.',
+        details,
+      );
+    } catch (e) {
+      Logger.error('Notification failed: $e', 'SessionProvider');
+    }
+  }
 
   // Getters
   List<SessionModel> get sessions => _sessions;
@@ -29,17 +132,22 @@ class SessionProvider extends ChangeNotifier {
   Future<SessionModel?> createSession({
     required String text,
     String? title,
+    bool notify = true,
   }) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
+      // Repository now returns a pending session immediately
       final session = await _repository.createSession(text: text, title: title);
 
       _sessions.insert(0, session);
       _isLoading = false;
       notifyListeners();
+
+      // Start background processing
+      _processSession(session, notify: notify);
 
       return session;
     } catch (e) {
@@ -47,6 +155,29 @@ class SessionProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return null;
+    }
+  }
+
+  void _updateSessionStatus(
+    SessionModel session,
+    ProcessingStatus status,
+    double progress, {
+    String? error,
+  }) {
+    final index = _sessions.indexWhere((s) => s.id == session.id);
+    if (index != -1) {
+      final updated = _sessions[index].copyWith(
+        status: status,
+        progress: progress,
+        errorMessage: error,
+      );
+      _sessions[index] = updated;
+
+      // Update DB less frequently? Or always?
+      // For safety, save status changes.
+      _repository.updateSession(updated);
+
+      notifyListeners();
     }
   }
 

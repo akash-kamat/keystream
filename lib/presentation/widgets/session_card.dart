@@ -19,6 +19,11 @@ class SessionCard extends StatelessWidget {
     final wordCount = session.originalText.split(RegExp(r'\s+')).length;
     final createdDate = _formatDate(session.createdAt);
 
+    final isProcessing =
+        session.status == ProcessingStatus.processing ||
+        session.status == ProcessingStatus.pending;
+    final isFailed = session.status == ProcessingStatus.failed;
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
@@ -41,7 +46,7 @@ class SessionCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => _openPlayer(context),
+          onTap: isProcessing || isFailed ? null : () => _openPlayer(context),
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -52,14 +57,33 @@ class SessionCard extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    color: isFailed
+                        ? theme.colorScheme.error.withValues(alpha: 0.1)
+                        : theme.colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: theme.colorScheme.primary,
-                    size: 28,
-                  ),
+                  child: isProcessing
+                      ? Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            CircularProgressIndicator(
+                              value: session.progress > 0
+                                  ? session.progress
+                                  : null,
+                              strokeWidth: 3,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ],
+                        )
+                      : Icon(
+                          isFailed
+                              ? Icons.error_outline_rounded
+                              : Icons.play_arrow_rounded,
+                          color: isFailed
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.primary,
+                          size: 28,
+                        ),
                 ),
                 const SizedBox(width: 16),
 
@@ -75,28 +99,48 @@ class SessionCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.article_outlined,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
+                      if (isProcessing)
+                        // Removed redundant loader
+                        Text(
+                          'Processing... ${(session.progress * 100).toInt()}%',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '$wordCount words',
-                            style: theme.textTheme.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      else if (isFailed)
+                        Text(
+                          session.errorMessage ?? 'Processing failed',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
                           ),
-                          const SizedBox(width: 12),
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(createdDate, style: theme.textTheme.bodySmall),
-                        ],
-                      ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      else
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.article_outlined,
+                              size: 14,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '$wordCount words',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            const SizedBox(width: 12),
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: 14,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(createdDate, style: theme.textTheme.bodySmall),
+                          ],
+                        ),
                     ],
                   ),
                 ),

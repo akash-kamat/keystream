@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
-import 'processing_screen.dart';
+import '../providers/session_provider.dart';
+import '../providers/player_provider.dart';
+import '../../data/models/session_model.dart';
+import 'player_screen.dart';
 
 /// Screen for creating a new reading session
 class NewSessionScreen extends StatefulWidget {
@@ -142,9 +145,22 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
                       Expanded(
                         flex: 2,
                         child: FilledButton.icon(
-                          onPressed: hasText ? _startProcessing : null,
-                          icon: const Icon(Icons.play_arrow),
-                          label: const Text('Start Reading'),
+                          onPressed: hasText && !_isProcessing
+                              ? _startProcessing
+                              : null,
+                          icon: _isProcessing
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.play_arrow),
+                          label: Text(
+                            _isProcessing ? 'Summarizing...' : 'Start Reading',
+                          ),
                         ),
                       ),
                     ],
@@ -158,13 +174,98 @@ class _NewSessionScreenState extends State<NewSessionScreen> {
     );
   }
 
-  void _startProcessing() {
+  bool _isProcessing = false;
+
+  Future<void> _startProcessing() async {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ProcessingScreen(text: text)),
-    );
+    final sessionProvider = context.read<SessionProvider>();
+    const kBackgroundThreshold = 10000;
+
+    // For long texts, use background processing
+    if (text.length >= kBackgroundThreshold) {
+      // Create session with notification enabled for background processing
+      await sessionProvider.createSession(text: text, notify: true);
+      if (mounted) {
+        Navigator.popUntil(context, (route) => route.isFirst);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Summarizing in background... You will be notified when ready.',
+            ),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+      return;
+    }
+
+    // For short texts, process inline "instantaneously"
+    setState(() => _isProcessing = true);
+
+    try {
+      // Create session without notification for foreground processing
+      final session = await sessionProvider.createSession(
+        text: text,
+        notify: false,
+      );
+
+      if (session == null) {
+        throw Exception('Failed to create session');
+      }
+
+      // Wait for completion
+      if (mounted) {
+        _waitForCompletion(session.id);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
+
+  Future<void> _waitForCompletion(String sessionId) async {
+    final sessionProvider = context.read<SessionProvider>();
+
+    // Check every 100ms
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      final session = sessionProvider.sessions.firstWhere(
+        (s) => s.id == sessionId,
+        orElse: () => throw Exception('Session not found'),
+      );
+
+      if (session.status == ProcessingStatus.completed) {
+        if (!mounted) return;
+
+        final playerProvider = context.read<PlayerProvider>();
+        final settingsProvider = context.read<SettingsProvider>();
+
+        playerProvider.loadSession(
+          session,
+          startingWpm: settingsProvider.defaultWpm,
+        );
+
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const PlayerScreen()),
+          (route) => route.isFirst,
+        );
+        return;
+      } else if (session.status == ProcessingStatus.failed) {
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(session.errorMessage ?? 'Processing failed')),
+        );
+        return;
+      }
+    }
   }
 }

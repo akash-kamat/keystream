@@ -7,6 +7,9 @@ import '../widgets/branded_title.dart';
 import '../widgets/expandable_fab.dart';
 import '../../data/services/file_parsing_service.dart';
 import 'new_session_screen.dart';
+import 'player_screen.dart';
+import '../../data/models/session_model.dart';
+import '../providers/player_provider.dart';
 import 'settings_screen.dart';
 
 /// Home screen showing saved sessions library with multi-select support
@@ -179,12 +182,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final text = await fileService.pickAndParseFile();
 
       if (text != null && text.isNotEmpty && context.mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => NewSessionScreen(initialText: text),
-          ),
-        );
+        // Direct processing logic instead of navigating to NewSessionScreen
+        await _handleTextProcessing(context, text);
       } else if (text == null) {
         // User canceled, do nothing
       } else {
@@ -202,6 +201,131 @@ class _HomeScreenState extends State<HomeScreen> {
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
+      }
+    }
+  }
+
+  Future<void> _handleTextProcessing(BuildContext context, String text) async {
+    const kBackgroundThreshold = 10000;
+    final sessionProvider = context.read<SessionProvider>();
+
+    // Case 1: Long text - Process in background
+    if (text.length >= kBackgroundThreshold) {
+      await sessionProvider.createSession(text: text, notify: true);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Summarizing in background... You will be notified when ready.',
+            ),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Case 2: Short text - Process immediately with blocking dialog
+    // Show loading dialog
+    if (!context.mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Preparing session...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final session = await sessionProvider.createSession(
+        text: text,
+        notify: false,
+      );
+
+      if (session == null) throw Exception('Failed to create session');
+
+      if (context.mounted) {
+        await _waitForCompletion(context, session.id);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        // Close loading dialog if open
+        Navigator.of(context, rootNavigator: true).pop();
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
+
+  Future<void> _waitForCompletion(
+    BuildContext context,
+    String sessionId,
+  ) async {
+    final sessionProvider = context.read<SessionProvider>();
+
+    // Poll for completion
+    while (context.mounted) {
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      try {
+        final session = sessionProvider.sessions.firstWhere(
+          (s) => s.id == sessionId,
+        );
+
+        if (session.status == ProcessingStatus.completed) {
+          if (!context.mounted) return;
+
+          // Close loading dialog
+          Navigator.of(context, rootNavigator: true).pop();
+
+          // Prepare player
+          final playerProvider = context.read<PlayerProvider>();
+          final settingsProvider = context.read<SettingsProvider>();
+
+          playerProvider.loadSession(
+            session,
+            startingWpm: settingsProvider.defaultWpm,
+          );
+
+          // Navigate to player
+          if (context.mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PlayerScreen()),
+            );
+          }
+          return;
+        } else if (session.status == ProcessingStatus.failed) {
+          if (!context.mounted) return;
+
+          // Close loading dialog
+          Navigator.of(context, rootNavigator: true).pop();
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(session.errorMessage ?? 'Processing failed'),
+            ),
+          );
+          return;
+        }
+      } catch (e) {
+        // Session might not be in the list yet or other error
+        continue;
       }
     }
   }

@@ -37,7 +37,9 @@ class _ExpandableFabState extends State<ExpandableFab> {
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOutBack,
           width: 56,
-          height: _isExpanded ? 170 : 56, // 56 * 3 + spacing
+          height: _isExpanded
+              ? 180
+              : 56, // Increased slightly to avoid overflow
           decoration: BoxDecoration(
             color: theme.colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(28),
@@ -52,38 +54,44 @@ class _ExpandableFabState extends State<ExpandableFab> {
           child: Material(
             color: Colors.transparent,
             child: _isExpanded
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _FabOption(
-                        icon: Icons.upload_file_rounded,
-                        tooltip: 'Upload Document',
-                        onTap: () {
-                          _toggle();
-                          widget.onUpload();
-                        },
-                      ),
-                      _FabOption(
-                        icon: Icons.edit_note_rounded,
-                        tooltip: 'Paste Text',
-                        onTap: () {
-                          _toggle();
-                          widget.onText();
-                        },
-                      ),
-                      InkWell(
-                        onTap: _toggle,
-                        borderRadius: BorderRadius.circular(28),
-                        child: SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: Icon(
-                            Icons.close_rounded,
-                            color: theme.colorScheme.onPrimaryContainer,
+                ? SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: SizedBox(
+                      height: 180,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _FabOption(
+                            icon: Icons.upload_file_rounded,
+                            tooltip: 'Upload Document',
+                            onTap: () {
+                              _toggle();
+                              widget.onUpload();
+                            },
                           ),
-                        ),
+                          _FabOption(
+                            icon: Icons.edit_note_rounded,
+                            tooltip: 'Paste Text',
+                            onTap: () {
+                              _toggle();
+                              widget.onText();
+                            },
+                          ),
+                          InkWell(
+                            onTap: _toggle,
+                            borderRadius: BorderRadius.circular(28),
+                            child: SizedBox(
+                              width: 56,
+                              height: 56,
+                              child: Icon(
+                                Icons.close_rounded,
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   )
                 : InkWell(
                     onTap: _toggle,

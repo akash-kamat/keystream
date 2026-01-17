@@ -1,3 +1,6 @@
+/// Processing status for background jobs
+enum ProcessingStatus { pending, processing, completed, failed }
+
 /// Simple session model - just stores the text to read
 class SessionModel {
   final String id;
@@ -5,6 +8,9 @@ class SessionModel {
   final String originalText;
   final DateTime createdAt;
   final DateTime? lastPlayedAt;
+  final ProcessingStatus status;
+  final double progress; // 0.0 to 1.0
+  final String? errorMessage;
 
   SessionModel({
     required this.id,
@@ -12,6 +18,9 @@ class SessionModel {
     required this.originalText,
     required this.createdAt,
     this.lastPlayedAt,
+    this.status = ProcessingStatus.completed,
+    this.progress = 1.0,
+    this.errorMessage,
   });
 
   SessionModel copyWith({
@@ -20,6 +29,9 @@ class SessionModel {
     String? originalText,
     DateTime? createdAt,
     DateTime? lastPlayedAt,
+    ProcessingStatus? status,
+    double? progress,
+    String? errorMessage,
   }) {
     return SessionModel(
       id: id ?? this.id,
@@ -27,6 +39,9 @@ class SessionModel {
       originalText: originalText ?? this.originalText,
       createdAt: createdAt ?? this.createdAt,
       lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+      errorMessage: errorMessage ?? this.errorMessage,
     );
   }
 
@@ -36,6 +51,9 @@ class SessionModel {
     'originalText': originalText,
     'createdAt': createdAt.toIso8601String(),
     'lastPlayedAt': lastPlayedAt?.toIso8601String(),
+    'status': status.index,
+    'progress': progress,
+    'errorMessage': errorMessage,
   };
 
   factory SessionModel.fromJson(Map<String, dynamic> json) => SessionModel(
@@ -46,5 +64,10 @@ class SessionModel {
     lastPlayedAt: json['lastPlayedAt'] != null
         ? DateTime.parse(json['lastPlayedAt'] as String)
         : null,
+    status: json['status'] != null
+        ? ProcessingStatus.values[json['status'] as int]
+        : ProcessingStatus.completed,
+    progress: (json['progress'] as num?)?.toDouble() ?? 1.0,
+    errorMessage: json['errorMessage'] as String?,
   );
 }
