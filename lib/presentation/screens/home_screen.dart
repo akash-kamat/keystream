@@ -30,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Load sessions when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SessionProvider>().loadSessions();
+      context.read<SessionProvider>().requestPermissions();
     });
   }
 

@@ -34,6 +34,16 @@ class SessionProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> requestPermissions() async {
+    final AndroidFlutterLocalNotificationsPlugin? androidImplementation =
+        _notifications
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
+
+    await androidImplementation?.requestNotificationsPermission();
+  }
+
   Future<void> _processSession(
     SessionModel session, {
     bool notify = true,

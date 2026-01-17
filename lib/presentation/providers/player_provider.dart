@@ -56,10 +56,10 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void pause() {
+  void pause({bool notify = true}) {
     _isPlaying = false;
     _timer?.cancel();
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   void togglePlayPause() {

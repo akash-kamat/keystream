@@ -46,7 +46,7 @@ class SettingsProvider extends ChangeNotifier {
   String _spacing = 'normal';
 
   // Playback
-  int _defaultWpm = 280;
+  int _defaultWpm = 360;
 
   SettingsProvider({required LocalStorageService storage})
     : _storage = storage {

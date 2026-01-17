@@ -32,7 +32,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
-    _playerProvider?.pause();
+    _playerProvider?.pause(notify: false);
     _titleController.dispose();
     super.dispose();
   }

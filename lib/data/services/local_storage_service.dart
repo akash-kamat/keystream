@@ -88,7 +88,7 @@ class LocalStorageService {
       _prefs.setBool(_followSystemKey, follow);
 
   // General Settings
-  int getDefaultWpm() => _prefs.getInt(_defaultWpmKey) ?? 280;
+  int getDefaultWpm() => _prefs.getInt(_defaultWpmKey) ?? 360;
   Future<void> setDefaultWpm(int wpm) => _prefs.setInt(_defaultWpmKey, wpm);
 
   // Reader Settings
