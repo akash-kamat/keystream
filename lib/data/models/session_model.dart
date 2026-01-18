@@ -14,6 +14,8 @@ class SessionModel {
   final double progress; // 0.0 to 1.0
   final String? errorMessage;
   final String hapticsStrength;
+  final List<String> tags;
+  final String? folder;
 
   SessionModel({
     required this.id,
@@ -25,6 +27,8 @@ class SessionModel {
     this.progress = 1.0,
     this.errorMessage,
     this.hapticsStrength = 'subtle',
+    this.tags = const [],
+    this.folder,
   });
 
   SessionModel copyWith({
@@ -37,6 +41,8 @@ class SessionModel {
     double? progress,
     String? errorMessage,
     String? hapticsStrength,
+    List<String>? tags,
+    String? folder,
   }) {
     return SessionModel(
       id: id ?? this.id,
@@ -48,6 +54,8 @@ class SessionModel {
       progress: progress ?? this.progress,
       errorMessage: errorMessage ?? this.errorMessage,
       hapticsStrength: hapticsStrength ?? this.hapticsStrength,
+      tags: tags ?? this.tags,
+      folder: folder ?? this.folder,
     );
   }
 
@@ -61,6 +69,8 @@ class SessionModel {
     'progress': progress,
     'errorMessage': errorMessage,
     'hapticsStrength': hapticsStrength,
+    'tags': tags,
+    'folder': folder,
   };
 
   factory SessionModel.fromJson(Map<String, dynamic> json) => SessionModel(
@@ -77,6 +87,10 @@ class SessionModel {
     progress: (json['progress'] as num?)?.toDouble() ?? 1.0,
     errorMessage: json['errorMessage'] as String?,
     hapticsStrength: json['hapticsStrength'] as String? ?? 'subtle',
+    tags:
+        (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+        const [],
+    folder: json['folder'] as String?,
   );
 }
 
@@ -101,13 +115,15 @@ class SessionModelAdapter extends TypeAdapter<SessionModel> {
       progress: fields[6] as double,
       errorMessage: fields[7] as String?,
       hapticsStrength: fields[8] as String? ?? 'subtle',
+      tags: (fields[9] as List?)?.cast<String>() ?? const [],
+      folder: fields[10] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, SessionModel obj) {
     writer
-      ..writeByte(9)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -125,6 +141,10 @@ class SessionModelAdapter extends TypeAdapter<SessionModel> {
       ..writeByte(7)
       ..write(obj.errorMessage)
       ..writeByte(8)
-      ..write(obj.hapticsStrength);
+      ..write(obj.hapticsStrength)
+      ..writeByte(9)
+      ..write(obj.tags)
+      ..writeByte(10)
+      ..write(obj.folder);
   }
 }

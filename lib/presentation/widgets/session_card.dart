@@ -165,6 +165,16 @@ class SessionCard extends StatelessWidget {
                       ),
                     ),
                     const PopupMenuItem(
+                      value: 'organize',
+                      child: Row(
+                        children: [
+                          Icon(Icons.folder_outlined, size: 20),
+                          SizedBox(width: 12),
+                          Text('Folder & tags'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
                       value: 'rename',
                       child: Row(
                         children: [
@@ -194,6 +204,8 @@ class SessionCard extends StatelessWidget {
                           builder: (_) => SessionDetailsScreen(session: session),
                         ),
                       );
+                    } else if (value == 'organize') {
+                      _showOrganizeDialog(context);
                     } else if (value == 'rename') {
                       _showRenameDialog(context);
                     } else if (value == 'delete') {
@@ -229,11 +241,13 @@ class SessionCard extends StatelessWidget {
     HapticsService.tap();
     final playerProvider = context.read<PlayerProvider>();
     final settingsProvider = context.read<SettingsProvider>();
+    final sessionProvider = context.read<SessionProvider>();
 
     playerProvider.loadSession(
       session,
       startingWpm: settingsProvider.defaultWpm,
     );
+    sessionProvider.markAsPlayed(session.id);
 
     Navigator.push(
       context,
@@ -268,6 +282,62 @@ class SessionCard extends StatelessWidget {
                 );
               }
               Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showOrganizeDialog(BuildContext context) {
+    final folderController = TextEditingController(text: session.folder ?? '');
+    final tagsController = TextEditingController(text: session.tags.join(', '));
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Folder & tags'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: folderController,
+              decoration: const InputDecoration(labelText: 'Folder'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: tagsController,
+              decoration: const InputDecoration(
+                labelText: 'Tags (comma separated)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final folder = folderController.text.trim();
+              final tags = tagsController.text
+                  .split(',')
+                  .map((t) => t.trim())
+                  .where((t) => t.isNotEmpty)
+                  .toSet()
+                  .toList();
+
+              await context.read<SessionProvider>().updateSessionTagsAndFolder(
+                    session.id,
+                    folder: folder.isEmpty ? null : folder,
+                    tags: tags,
+                  );
+
+              if (context.mounted) {
+                Navigator.pop(context);
+              }
             },
             child: const Text('Save'),
           ),

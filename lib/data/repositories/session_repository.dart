@@ -61,6 +61,22 @@ class SessionRepository {
     }
   }
 
+  Future<void> updateSessionTagsAndFolder(
+    String id, {
+    List<String>? tags,
+    String? folder,
+  }) async {
+    final session = _storageService.getSession(id);
+    if (session != null) {
+      await _storageService.saveSession(
+        session.copyWith(
+          tags: tags ?? session.tags,
+          folder: folder ?? session.folder,
+        ),
+      );
+    }
+  }
+
   Future<void> updateSessionHaptics(String id, HapticsStrength strength) async {
     final session = _storageService.getSession(id);
     if (session != null) {

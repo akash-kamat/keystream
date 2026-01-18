@@ -30,6 +30,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _playerProvider ??= context.read<PlayerProvider>();
+    final sessionId = _playerProvider?.currentSession?.id;
+    if (sessionId != null) {
+      context.read<SessionExtrasProvider>().loadForSession(sessionId);
+    }
   }
 
   @override
@@ -44,6 +48,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // 1. Watch settings - this only rebuilds when settings change, not on player ticks
     final settings = context.watch<SettingsProvider>();
     final playerProvider = context.read<PlayerProvider>();
+    final extras = context.watch<SessionExtrasProvider>();
 
     // 2. Pre-calculate Theme (only depends on settings)
     final globalTheme = Theme.of(context);
@@ -118,12 +123,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.bookmark_add_outlined),
+              icon: Icon(
+                _isBookmarked(extras, playerProvider.currentIndex)
+                    ? Icons.bookmark
+                    : Icons.bookmark_add_outlined,
+              ),
               tooltip: 'Add bookmark',
               onPressed: () => _addBookmark(context, playerProvider),
             ),
             IconButton(
-              icon: const Icon(Icons.highlight_alt_outlined),
+              icon: Icon(
+                _isHighlighted(extras, playerProvider.currentIndex)
+                    ? Icons.highlight_alt
+                    : Icons.highlight_alt_outlined,
+              ),
               tooltip: 'Highlight word',
               onPressed: () => _addHighlight(context, playerProvider, settings),
             ),
@@ -234,6 +247,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final sessionId = player.currentSession?.id;
     if (sessionId == null) return;
 
+    final extras = context.read<SessionExtrasProvider>();
+    final existing = extras.bookmarks
+        .where((b) => b.wordIndex == player.currentIndex)
+        .toList();
+    if (existing.isNotEmpty) {
+      await extras.deleteBookmark(existing.first.id);
+      if (context.mounted) {
+        HapticsService.selection(
+          strength: player.readerHapticsStrength,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bookmark removed')),
+        );
+      }
+      return;
+    }
+
     final word = player.currentWord;
     await context.read<SessionExtrasProvider>().addBookmark(
           sessionId: sessionId,
@@ -259,6 +289,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final sessionId = player.currentSession?.id;
     if (sessionId == null) return;
 
+    final extras = context.read<SessionExtrasProvider>();
+    final existing = extras.highlights
+        .where((h) =>
+            h.startIndex <= player.currentIndex &&
+            h.endIndex >= player.currentIndex)
+        .toList();
+    if (existing.isNotEmpty) {
+      await extras.deleteHighlight(existing.first.id);
+      if (context.mounted) {
+        HapticsService.selection(
+          strength: player.readerHapticsStrength,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Highlight removed')),
+        );
+      }
+      return;
+    }
+
     await context.read<SessionExtrasProvider>().addHighlight(
           sessionId: sessionId,
           startIndex: player.currentIndex,
@@ -274,6 +323,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
         const SnackBar(content: Text('Highlight added')),
       );
     }
+  }
+
+  bool _isBookmarked(SessionExtrasProvider extras, int index) {
+    return extras.bookmarks.any((b) => b.wordIndex == index);
+  }
+
+  bool _isHighlighted(SessionExtrasProvider extras, int index) {
+    return extras.highlights.any(
+      (h) => h.startIndex <= index && h.endIndex >= index,
+    );
   }
 
   Widget _buildEditableTitle(String sessionId) {

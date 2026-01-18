@@ -196,6 +196,11 @@ class LocalStorageService {
     await _highlightsBox.delete(id);
   }
 
+  List<HighlightModel> getAllHighlights() {
+    return _highlightsBox.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
   // Bookmarks
   List<BookmarkModel> getBookmarks(String sessionId) {
     return _bookmarksBox.values
@@ -212,6 +217,11 @@ class LocalStorageService {
     await _bookmarksBox.delete(id);
   }
 
+  List<BookmarkModel> getAllBookmarks() {
+    return _bookmarksBox.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
   // Notes
   List<NoteModel> getNotes(String sessionId) {
     return _notesBox.values
@@ -226,6 +236,11 @@ class LocalStorageService {
 
   Future<void> deleteNote(String id) async {
     await _notesBox.delete(id);
+  }
+
+  List<NoteModel> getAllNotes() {
+    return _notesBox.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   Future<void> _deleteExtrasForSession(String sessionId) async {

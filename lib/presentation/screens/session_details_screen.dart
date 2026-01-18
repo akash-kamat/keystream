@@ -7,6 +7,7 @@ import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import 'player_screen.dart';
 import '../../core/utils/haptics_service.dart';
+import '../providers/session_provider.dart';
 
 class SessionDetailsScreen extends StatefulWidget {
   final SessionModel session;
@@ -46,6 +47,50 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _sectionHeader('Folder & Tags', theme),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.session.folder?.isNotEmpty == true
+                      ? widget.session.folder!
+                      : 'No folder',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              TextButton(
+                onPressed: () => _editFolder(context),
+                child: const Text('Edit folder'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: widget.session.tags.isEmpty
+                ? [
+                    Text(
+                      'No tags',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ]
+                : widget.session.tags
+                    .map(
+                      (tag) => Chip(
+                        label: Text(tag),
+                        onDeleted: () => _removeTag(context, tag),
+                      ),
+                    )
+                    .toList(),
+          ),
+          TextButton.icon(
+            onPressed: () => _addTags(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Add tags'),
+          ),
+          const SizedBox(height: 24),
           Text('Summary', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(widget.session.originalText),
@@ -137,6 +182,93 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
     );
   }
 
+  Future<void> _editFolder(BuildContext context) async {
+    final controller = TextEditingController(text: widget.session.folder ?? '');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Set folder'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'Folder name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (value == null) return;
+    await context.read<SessionProvider>().updateSessionTagsAndFolder(
+          widget.session.id,
+          folder: value.isEmpty ? null : value,
+        );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _addTags(BuildContext context) async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add tags'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'Comma separated tags',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+
+    if (value == null || value.isEmpty) return;
+    final newTags = value
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toSet()
+        .toList();
+
+    final merged = {...widget.session.tags, ...newTags}.toList();
+    await context.read<SessionProvider>().updateSessionTagsAndFolder(
+          widget.session.id,
+          tags: merged,
+        );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _removeTag(BuildContext context, String tag) async {
+    final updated = widget.session.tags.where((t) => t != tag).toList();
+    await context.read<SessionProvider>().updateSessionTagsAndFolder(
+          widget.session.id,
+          tags: updated,
+        );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Widget _sectionHeader(String title, ThemeData theme) {
     return Text(
       title,
@@ -156,12 +288,14 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
   Future<void> _openAtWord(BuildContext context, int index) async {
     final playerProvider = context.read<PlayerProvider>();
     final settingsProvider = context.read<SettingsProvider>();
+    final sessionProvider = context.read<SessionProvider>();
 
     playerProvider.loadSession(
       widget.session,
       startingWpm: settingsProvider.defaultWpm,
     );
     playerProvider.jumpTo(index);
+    sessionProvider.markAsPlayed(widget.session.id);
 
     Navigator.push(
       context,

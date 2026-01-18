@@ -243,6 +243,31 @@ class SessionProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> updateSessionTagsAndFolder(
+    String id, {
+    List<String>? tags,
+    String? folder,
+  }) async {
+    try {
+      await _repository.updateSessionTagsAndFolder(
+        id,
+        tags: tags,
+        folder: folder,
+      );
+      final index = _sessions.indexWhere((s) => s.id == id);
+      if (index != -1) {
+        _sessions[index] = _sessions[index].copyWith(
+          tags: tags ?? _sessions[index].tags,
+          folder: folder ?? _sessions[index].folder,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      _error = 'Failed to update tags/folder: ${e.toString()}';
+      notifyListeners();
+    }
+  }
+
   /// Mark session as recently played
   Future<void> markAsPlayed(String id) async {
     await _repository.markAsPlayed(id);

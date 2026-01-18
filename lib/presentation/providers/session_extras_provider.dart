@@ -13,6 +13,9 @@ class SessionExtrasProvider extends ChangeNotifier {
   List<BookmarkModel> _bookmarks = [];
   List<NoteModel> _notes = [];
   String? _activeSessionId;
+  List<BookmarkModel> _allBookmarks = [];
+  List<HighlightModel> _allHighlights = [];
+  List<NoteModel> _allNotes = [];
 
   SessionExtrasProvider({required LocalStorageService storage})
       : _storage = storage;
@@ -20,12 +23,22 @@ class SessionExtrasProvider extends ChangeNotifier {
   List<HighlightModel> get highlights => _highlights;
   List<BookmarkModel> get bookmarks => _bookmarks;
   List<NoteModel> get notes => _notes;
+  List<BookmarkModel> get allBookmarks => _allBookmarks;
+  List<HighlightModel> get allHighlights => _allHighlights;
+  List<NoteModel> get allNotes => _allNotes;
 
   void loadForSession(String sessionId) {
     _activeSessionId = sessionId;
     _highlights = _storage.getHighlights(sessionId);
     _bookmarks = _storage.getBookmarks(sessionId);
     _notes = _storage.getNotes(sessionId);
+    notifyListeners();
+  }
+
+  void loadAll() {
+    _allBookmarks = _storage.getAllBookmarks();
+    _allHighlights = _storage.getAllHighlights();
+    _allNotes = _storage.getAllNotes();
     notifyListeners();
   }
 
@@ -52,12 +65,14 @@ class SessionExtrasProvider extends ChangeNotifier {
     );
     await _storage.saveHighlight(highlight);
     _highlights.insert(0, highlight);
+    _allHighlights.insert(0, highlight);
     notifyListeners();
   }
 
   Future<void> deleteHighlight(String id) async {
     await _storage.deleteHighlight(id);
     _highlights.removeWhere((h) => h.id == id);
+    _allHighlights.removeWhere((h) => h.id == id);
     notifyListeners();
   }
 
@@ -76,12 +91,14 @@ class SessionExtrasProvider extends ChangeNotifier {
     );
     await _storage.saveBookmark(bookmark);
     _bookmarks.insert(0, bookmark);
+    _allBookmarks.insert(0, bookmark);
     notifyListeners();
   }
 
   Future<void> deleteBookmark(String id) async {
     await _storage.deleteBookmark(id);
     _bookmarks.removeWhere((b) => b.id == id);
+    _allBookmarks.removeWhere((b) => b.id == id);
     notifyListeners();
   }
 
@@ -98,6 +115,7 @@ class SessionExtrasProvider extends ChangeNotifier {
     );
     await _storage.saveNote(note);
     _notes.insert(0, note);
+    _allNotes.insert(0, note);
     notifyListeners();
   }
 
@@ -117,6 +135,10 @@ class SessionExtrasProvider extends ChangeNotifier {
     final index = _notes.indexWhere((n) => n.id == id);
     if (index != -1) {
       _notes[index] = note;
+      final allIndex = _allNotes.indexWhere((n) => n.id == id);
+      if (allIndex != -1) {
+        _allNotes[allIndex] = note;
+      }
       notifyListeners();
     }
   }
@@ -124,6 +146,7 @@ class SessionExtrasProvider extends ChangeNotifier {
   Future<void> deleteNote(String id) async {
     await _storage.deleteNote(id);
     _notes.removeWhere((n) => n.id == id);
+    _allNotes.removeWhere((n) => n.id == id);
     notifyListeners();
   }
 }

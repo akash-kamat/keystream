@@ -27,6 +27,11 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSelectionMode = false;
   final Set<String> _selectedIds = {};
   final ShareHandlerService _shareHandlerService = ShareHandlerService();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedTag = 'all';
+  String _selectedFolder = 'all';
+  String _sortMode = 'created';
 
   @override
   void initState() {
@@ -42,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _shareHandlerService.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -531,11 +537,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSessionList(SessionProvider provider, Color accentColor) {
+    final allSessions = provider.sessions;
+    final sessions = _applyFiltersAndSort(allSessions);
+    final recent = allSessions
+        .where((s) => s.lastPlayedAt != null)
+        .toList()
+      ..sort(
+        (a, b) =>
+            b.lastPlayedAt!.compareTo(a.lastPlayedAt ?? DateTime(0)),
+      );
+
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 100),
-      itemCount: provider.sessions.length,
+      itemCount: sessions.length + 1,
       itemBuilder: (context, index) {
-        final session = provider.sessions[index];
+        if (index == 0) {
+          return _buildLibraryHeader(recent, allSessions);
+        }
+        final session = sessions[index - 1];
         final isSelected = _selectedIds.contains(session.id);
 
         return GestureDetector(
@@ -557,6 +576,209 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
         );
       },
+    );
+  }
+
+  Widget _buildLibraryHeader(
+    List<SessionModel> recent,
+    List<SessionModel> allSessions,
+  ) {
+    final folders = _foldersFromSessions(allSessions);
+    final tags = _tagsFromSessions(allSessions);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _searchController,
+            decoration: const InputDecoration(
+              hintText: 'Search sessions',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onChanged: (value) {
+              setState(() => _searchQuery = value.trim());
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (recent.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Continue reading',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 120,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemCount: recent.take(10).length,
+              itemBuilder: (context, index) {
+                final session = recent[index];
+                return _RecentCard(session: session);
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildFilterChip(
+                label: 'All folders',
+                selected: _selectedFolder == 'all',
+                onTap: () => setState(() => _selectedFolder = 'all'),
+              ),
+              ...folders.map(
+                (folder) => _buildFilterChip(
+                  label: folder,
+                  selected: _selectedFolder == folder,
+                  onTap: () => setState(() => _selectedFolder = folder),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildFilterChip(
+                label: 'All tags',
+                selected: _selectedTag == 'all',
+                onTap: () => setState(() => _selectedTag = 'all'),
+              ),
+              ...tags.map(
+                (tag) => _buildFilterChip(
+                  label: tag,
+                  selected: _selectedTag == tag,
+                  onTap: () => setState(() => _selectedTag = tag),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Text(
+                'Sort by',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: _sortMode,
+                items: const [
+                  DropdownMenuItem(value: 'created', child: Text('Newest')),
+                  DropdownMenuItem(value: 'lastPlayed', child: Text('Recent')),
+                  DropdownMenuItem(value: 'length', child: Text('Length')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _sortMode = value);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  List<SessionModel> _applyFiltersAndSort(List<SessionModel> sessions) {
+    var result = sessions;
+
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      result = result.where((s) {
+        final title = s.title.toLowerCase();
+        final text = s.originalText.toLowerCase();
+        return title.contains(query) || text.contains(query);
+      }).toList();
+    }
+
+    if (_selectedFolder != 'all') {
+      result = result
+          .where((s) => (s.folder ?? '').toLowerCase() ==
+              _selectedFolder.toLowerCase())
+          .toList();
+    }
+
+    if (_selectedTag != 'all') {
+      result = result
+          .where((s) => s.tags.any((t) => t == _selectedTag))
+          .toList();
+    }
+
+    if (_sortMode == 'lastPlayed') {
+      result.sort((a, b) {
+        final aDate = a.lastPlayedAt ?? DateTime(0);
+        final bDate = b.lastPlayedAt ?? DateTime(0);
+        return bDate.compareTo(aDate);
+      });
+    } else if (_sortMode == 'length') {
+      result.sort((a, b) =>
+          _wordCount(b.originalText).compareTo(_wordCount(a.originalText)));
+    } else {
+      result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+
+    return result;
+  }
+
+  int _wordCount(String text) =>
+      text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+
+  List<String> _foldersFromSessions(List<SessionModel> sessions) {
+    final folders = sessions
+        .map((s) => s.folder)
+        .where((f) => f != null && f!.trim().isNotEmpty)
+        .map((f) => f!.trim())
+        .toSet()
+        .toList();
+    folders.sort();
+    return folders;
+  }
+
+  List<String> _tagsFromSessions(List<SessionModel> sessions) {
+    final tags = <String>{};
+    for (final session in sessions) {
+      tags.addAll(session.tags);
+    }
+    final list = tags.toList();
+    list.sort();
+    return list;
+  }
+
+  Widget _buildFilterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Chip(
+        label: Text(label),
+        backgroundColor: selected
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+            : null,
+      ),
     );
   }
 
@@ -670,5 +892,64 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirmed == true && context.mounted) {
       context.read<SessionProvider>().deleteSession(id);
     }
+  }
+}
+
+class _RecentCard extends StatelessWidget {
+  final SessionModel session;
+
+  const _RecentCard({required this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: () {
+        final playerProvider = context.read<PlayerProvider>();
+        final settingsProvider = context.read<SettingsProvider>();
+        final sessionProvider = context.read<SessionProvider>();
+
+        playerProvider.loadSession(
+          session,
+          startingWpm: settingsProvider.defaultWpm,
+        );
+        sessionProvider.markAsPlayed(session.id);
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PlayerScreen()),
+        );
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 200,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: theme.colorScheme.primary.withValues(alpha: 0.1),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              session.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall,
+            ),
+            const Spacer(),
+            Text(
+              'Last read',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
