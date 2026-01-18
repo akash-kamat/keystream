@@ -13,6 +13,7 @@ class LocalStorageService {
   static const String _highlightsBoxName = 'highlights_box';
   static const String _bookmarksBoxName = 'bookmarks_box';
   static const String _notesBoxName = 'notes_box';
+  static const String _foldersBoxName = 'folders_box';
 
   static const String _sessionsKey = 'sessions';
   static const String _defaultWpmKey = 'default_wpm';
@@ -32,6 +33,7 @@ class LocalStorageService {
   late Box<HighlightModel> _highlightsBox;
   late Box<BookmarkModel> _bookmarksBox;
   late Box<NoteModel> _notesBox;
+  late Box<String> _foldersBox;
 
   Future<void> init() async {
     _sessionsBox = await Hive.openBox<SessionModel>(_sessionsBoxName);
@@ -39,6 +41,7 @@ class LocalStorageService {
     _highlightsBox = await Hive.openBox<HighlightModel>(_highlightsBoxName);
     _bookmarksBox = await Hive.openBox<BookmarkModel>(_bookmarksBoxName);
     _notesBox = await Hive.openBox<NoteModel>(_notesBoxName);
+    _foldersBox = await Hive.openBox<String>(_foldersBoxName);
 
     await _migrateFromSharedPreferencesIfNeeded();
   }
@@ -241,6 +244,21 @@ class LocalStorageService {
   List<NoteModel> getAllNotes() {
     return _notesBox.values.toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  // Folders
+  List<String> getFolders() {
+    final list = _foldersBox.values.toSet().toList();
+    list.sort();
+    return list;
+  }
+
+  Future<void> addFolder(String name) async {
+    await _foldersBox.put(name, name);
+  }
+
+  Future<void> deleteFolder(String name) async {
+    await _foldersBox.delete(name);
   }
 
   Future<void> _deleteExtrasForSession(String sessionId) async {

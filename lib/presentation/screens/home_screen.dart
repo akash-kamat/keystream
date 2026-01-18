@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/session_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/home_actions_provider.dart';
 import '../widgets/session_card.dart';
 import '../widgets/branded_title.dart';
 import '../widgets/expandable_fab.dart';
@@ -28,9 +29,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _selectedIds = {};
   final ShareHandlerService _shareHandlerService = ShareHandlerService();
   final TextEditingController _searchController = TextEditingController();
+  HomeActionsProvider? _homeActions;
   String _searchQuery = '';
-  String _selectedTag = 'all';
-  String _selectedFolder = 'all';
   String _sortMode = 'created';
 
   @override
@@ -41,11 +41,18 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<SessionProvider>().loadSessions();
       context.read<SessionProvider>().requestPermissions();
       _initShareHandler();
+      _homeActions = context.read<HomeActionsProvider>();
+      _homeActions?.register(
+        openUpload: () => _uploadFile(context),
+        openUrl: () => _promptForUrl(context),
+        openNewSession: () => _navigateToNewSession(context),
+      );
     });
   }
 
   @override
   void dispose() {
+    _homeActions?.clear();
     _shareHandlerService.dispose();
     _searchController.dispose();
     super.dispose();
@@ -235,13 +242,6 @@ class _HomeScreenState extends State<HomeScreen> {
           return _buildSessionList(provider, settings.accentColor);
         },
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : ExpandableFab(
-              onText: () => _navigateToNewSession(context),
-              onUpload: () => _uploadFile(context),
-              onUrl: () => _promptForUrl(context),
-            ),
     );
   }
 
@@ -552,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen> {
       itemCount: sessions.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return _buildLibraryHeader(recent, allSessions);
+          return _buildLibraryHeader(recent);
         }
         final session = sessions[index - 1];
         final isSelected = _selectedIds.contains(session.id);
@@ -581,11 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildLibraryHeader(
     List<SessionModel> recent,
-    List<SessionModel> allSessions,
   ) {
-    final folders = _foldersFromSessions(allSessions);
-    final tags = _tagsFromSessions(allSessions);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -629,50 +625,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildFilterChip(
-                label: 'All folders',
-                selected: _selectedFolder == 'all',
-                onTap: () => setState(() => _selectedFolder = 'all'),
-              ),
-              ...folders.map(
-                (folder) => _buildFilterChip(
-                  label: folder,
-                  selected: _selectedFolder == folder,
-                  onTap: () => setState(() => _selectedFolder = folder),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildFilterChip(
-                label: 'All tags',
-                selected: _selectedTag == 'all',
-                onTap: () => setState(() => _selectedTag = 'all'),
-              ),
-              ...tags.map(
-                (tag) => _buildFilterChip(
-                  label: tag,
-                  selected: _selectedTag == tag,
-                  onTap: () => setState(() => _selectedTag = tag),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
               Text(
@@ -713,19 +665,6 @@ class _HomeScreenState extends State<HomeScreen> {
       }).toList();
     }
 
-    if (_selectedFolder != 'all') {
-      result = result
-          .where((s) => (s.folder ?? '').toLowerCase() ==
-              _selectedFolder.toLowerCase())
-          .toList();
-    }
-
-    if (_selectedTag != 'all') {
-      result = result
-          .where((s) => s.tags.any((t) => t == _selectedTag))
-          .toList();
-    }
-
     if (_sortMode == 'lastPlayed') {
       result.sort((a, b) {
         final aDate = a.lastPlayedAt ?? DateTime(0);
@@ -745,42 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _wordCount(String text) =>
       text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
 
-  List<String> _foldersFromSessions(List<SessionModel> sessions) {
-    final folders = sessions
-        .map((s) => s.folder)
-        .where((f) => f != null && f!.trim().isNotEmpty)
-        .map((f) => f!.trim())
-        .toSet()
-        .toList();
-    folders.sort();
-    return folders;
-  }
-
-  List<String> _tagsFromSessions(List<SessionModel> sessions) {
-    final tags = <String>{};
-    for (final session in sessions) {
-      tags.addAll(session.tags);
-    }
-    final list = tags.toList();
-    list.sort();
-    return list;
-  }
-
-  Widget _buildFilterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Chip(
-        label: Text(label),
-        backgroundColor: selected
-            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
-            : null,
-      ),
-    );
-  }
+ 
 
   Widget _buildSelectableCard(
     dynamic session,

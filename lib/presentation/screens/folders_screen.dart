@@ -5,6 +5,7 @@ import '../providers/session_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
 import 'player_screen.dart';
+import '../providers/folders_provider.dart';
 
 class FoldersScreen extends StatefulWidget {
   const FoldersScreen({super.key});
@@ -22,7 +23,7 @@ class _FoldersScreenState extends State<FoldersScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<SessionProvider>();
     final sessions = provider.sessions;
-    final folders = _foldersFromSessions(sessions);
+    final folders = context.watch<FoldersProvider>().folders;
 
     final displayedSessions = _sessionsForFolder(sessions, _selectedFolder);
 
@@ -113,19 +114,6 @@ class _FoldersScreenState extends State<FoldersScreen> {
     );
   }
 
-  List<String> _foldersFromSessions(List<SessionModel> sessions) {
-    final set = <String>{};
-    for (final session in sessions) {
-      final folder = session.folder;
-      if (folder != null && folder.trim().isNotEmpty) {
-        set.add(folder.trim());
-      }
-    }
-    final list = set.toList();
-    list.sort();
-    return list;
-  }
-
   List<SessionModel> _sessionsForFolder(
     List<SessionModel> sessions,
     String folder,
@@ -190,6 +178,8 @@ class _FoldersScreenState extends State<FoldersScreen> {
     );
 
     if (name != null && name.isNotEmpty) {
+      await context.read<FoldersProvider>().addFolder(name);
+      if (!mounted) return;
       setState(() => _selectedFolder = name);
     }
   }
@@ -223,7 +213,11 @@ class _FoldersScreenState extends State<FoldersScreen> {
     for (final id in _selectedIds) {
       await provider.updateSessionTagsAndFolder(id, folder: folder);
     }
+    if (folder != null) {
+      await context.read<FoldersProvider>().addFolder(folder);
+    }
     _exitSelection();
+    if (!mounted) return;
     setState(() => _selectedFolder = folder ?? 'Unsorted');
   }
 

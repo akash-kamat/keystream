@@ -31,25 +31,79 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Bookmarks')),
-      body: ListView.builder(
-        itemCount: extras.allBookmarks.length,
-        itemBuilder: (context, index) {
-          final bookmark = extras.allBookmarks[index];
-          final session = sessionMap[bookmark.sessionId];
-          if (session == null) {
-            return const SizedBox.shrink();
-          }
-          return ListTile(
-            title: Text(session.title),
-            subtitle: Text('Word ${bookmark.wordIndex + 1}'),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => extras.deleteBookmark(bookmark.id),
+      body: extras.allBookmarks.isEmpty
+          ? Center(
+              child: Text(
+                'No bookmarks yet',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: extras.allBookmarks.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final bookmark = extras.allBookmarks[index];
+                final session = sessionMap[bookmark.sessionId];
+                if (session == null) {
+                  return const SizedBox.shrink();
+                }
+                return Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () =>
+                        _openAtWord(context, session, bookmark.wordIndex),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.bookmark),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  session.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Word ${bookmark.wordIndex + 1}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                extras.deleteBookmark(bookmark.id),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-            onTap: () => _openAtWord(context, session, bookmark.wordIndex),
-          );
-        },
-      ),
     );
   }
 

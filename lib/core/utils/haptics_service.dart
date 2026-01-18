@@ -91,6 +91,13 @@ class HapticsService {
         strength: strength,
       );
 
+  static Future<void> nav({HapticsStrength? strength}) => _feedback(
+        FeedbackType.medium,
+        key: 'nav',
+        minInterval: const Duration(milliseconds: 80),
+        strength: strength,
+      );
+
   static Future<void> wordTick({HapticsStrength? strength}) => _feedback(
         FeedbackType.selection,
         key: 'word',

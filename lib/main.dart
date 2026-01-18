@@ -13,6 +13,8 @@ import 'presentation/providers/session_provider.dart';
 import 'presentation/providers/player_provider.dart';
 import 'presentation/providers/settings_provider.dart';
 import 'presentation/providers/session_extras_provider.dart';
+import 'presentation/providers/folders_provider.dart';
+import 'presentation/providers/home_actions_provider.dart';
 import 'presentation/screens/main_tabs_screen.dart';
 
 void main() async {
@@ -68,6 +70,10 @@ class KeyStreamApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => SessionExtrasProvider(storage: storageService),
         ),
+        ChangeNotifierProvider(
+          create: (_) => FoldersProvider(storage: storageService),
+        ),
+        ChangeNotifierProvider(create: (_) => HomeActionsProvider()),
         ChangeNotifierProvider(create: (_) => PlayerProvider()),
       ],
       child: Consumer<SettingsProvider>(
